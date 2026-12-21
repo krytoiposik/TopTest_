@@ -1,0 +1,28 @@
+@startuml
+hide footbox
+skinparam shadowing false
+actor "Пользователь" as P0
+boundary "Интерфейс" as P1
+control "API" as P2
+database "PostgreSQL" as P3
+P0 -> P1 : Открыть ленту
+P1 -> P2 : GET /api/posts
+note over P1,P2 : Доступ гостей пока не согласован (TOP-29). Показан разрешённый запрос.
+P2 -> P3 : Получить посты и данные фото
+P3 --> P2 : По createdAt от новых к старым
+alt Записей нет
+P2 --> P1 : 200 · пустой массив
+P1 --> P0 : Показать пустую ленту
+else Есть публикации
+P2 --> P1 : 200 · массив постов
+loop Для каждой карточки
+P1 -> P1 : Собрать карточку с заголовком
+alt mainImage отсутствует
+P1 -> P1 : Подставить заглушку
+else Есть изображение
+P1 -> P1 : Использовать mainImage.cdnUrl
+end
+end
+P1 --> P0 : Показать карточки по порядку
+end
+@enduml

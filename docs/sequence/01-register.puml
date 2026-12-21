@@ -1,0 +1,32 @@
+@startuml
+hide footbox
+skinparam shadowing false
+actor "Пользователь" as P0
+boundary "Интерфейс" as P1
+control "API" as P2
+database "PostgreSQL" as P3
+collections "Файлы" as P4
+P0 -> P1 : Заполнить форму
+P1 -> P2 : POST /api/registration\nmultipart/form-data + аватар?
+P2 -> P2 : Проверить поля и возраст 18–100
+alt Ошибка формата или возраста
+P2 --> P1 : 400 · ошибки полей
+else Поля корректны
+P2 -> P3 : Проверить username и phone
+P3 --> P2 : Результат проверки
+alt Логин или телефон занят
+P2 --> P1 : 400 · указать поле
+P1 --> P0 : Показать ошибку под полем
+else Данные уникальны
+P2 -> P2 : Хешировать пароль
+opt Передан аватар
+P2 -> P4 : Сохранить аватар
+P4 --> P2 : Путь к файлу
+end
+P2 -> P3 : Записать аккаунт и данные фото
+P3 --> P2 : Аккаунт создан
+P2 --> P1 : 200 · регистрация успешна
+P1 --> P0 : Показать результат
+end
+end
+@enduml

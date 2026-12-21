@@ -1,0 +1,28 @@
+@startuml
+hide footbox
+skinparam shadowing false
+actor "Пользователь" as P0
+boundary "Интерфейс" as P1
+control "API" as P2
+database "PostgreSQL" as P3
+P0 -> P1 : Ввести логин и пароль
+P1 -> P2 : POST /api/login\nJSON · username, password
+alt Не заполнено поле
+P2 --> P1 : 400 · ошибка поля
+else Поля заполнены
+P2 -> P3 : Найти аккаунт по username
+P3 --> P2 : Аккаунт с хешем или пусто
+P2 -> P2 : Сверить пароль с хешем
+alt Аккаунт не найден или пароль неверен
+P2 --> P1 : 401 · неверные данные
+P1 --> P0 : Предложить повторный ввод
+else Данные верны
+P2 -> P2 : Создать токен
+P2 -> P3 : Сохранить хеш токена и срок
+P3 --> P2 : Сеанс создан
+P2 --> P1 : 200 · id, username, token, roles
+P1 -> P1 : Сохранить токен
+P1 --> P0 : Открыть ленту
+end
+end
+@enduml

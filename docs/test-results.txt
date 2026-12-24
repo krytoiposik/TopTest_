@@ -1,13 +1,16 @@
 TopTest • 24.12.2026
 python -m unittest tests.test_services tests.test_validation
+.................
 ----------------------------------------------------------------------
-Ran 17 tests in 2.005s
+Ran 17 tests in 1.588s
 
 OK
+
 python -m coverage run -m unittest discover -v
 test_contract (tests.test_api.ApiTests.test_contract) ... ok
 test_demo_seed (tests.test_api.ApiTests.test_demo_seed) ... ok
 test_feed_and_restart (tests.test_api.ApiTests.test_feed_and_restart) ... ok
+test_forwarded_port (tests.test_api.ApiTests.test_forwarded_port) ... ok
 test_hashes_avatar_and_session_expiry (tests.test_api.ApiTests.test_hashes_avatar_and_session_expiry) ... ok
 test_login_errors (tests.test_api.ApiTests.test_login_errors) ... ok
 test_owner_only (tests.test_api.ApiTests.test_owner_only) ... ok
@@ -35,10 +38,20 @@ test_invalid_registration (tests.test_validation.ValidationTests.test_invalid_re
 test_name_lengths (tests.test_validation.ValidationTests.test_name_lengths) ... ok
 test_password (tests.test_validation.ValidationTests.test_password) ... ok
 test_post_limits (tests.test_validation.ValidationTests.test_post_limits) ... ok
-----------------------------------------------------------------------
-Ran 30 tests in 29.754s
+Ran 31 tests in 57.062s
 
 OK
+
 python -m scripts.blog_e2e
 PASS TopTest 1440x900
 PASS TopTest 375x812
+
+python scripts/swagger_e2e.py --browser chromium --port 8010
+POST /api/registration 200
+POST /api/login 200
+POST /api/createPost 200
+GET /api/posts 200
+GET /api/posts/34 200
+PATCH /api/posts/34 200
+DELETE /api/posts/34 204
+GET /api/posts/34 404

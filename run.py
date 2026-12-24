@@ -29,7 +29,7 @@ def main():
         if demo:
             from app.demo import prepare_demo
             prepare_demo(dsn, folder / "uploads")
-        app = create_app(dsn, folder / "uploads")
+        app = create_app(dsn, folder / "uploads", port=port)
         print(f"TopTest: http://localhost:{port}/ui/", flush=True)
         print(f"Swagger UI: http://localhost:{port}/docs", flush=True)
         uvicorn.run(app, host="127.0.0.1", port=port, proxy_headers=False)

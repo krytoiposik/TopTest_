@@ -4,6 +4,7 @@
 __pycache__/
 *.py[cod]
 .coverage
+.coverage-unit
 htmlcov/
 *.log
 *.pass

@@ -51,7 +51,13 @@ POST /api/registration 200
 POST /api/login 200
 POST /api/createPost 200
 GET /api/posts 200
-GET /api/posts/34 200
-PATCH /api/posts/34 200
-DELETE /api/posts/34 204
-GET /api/posts/34 404
+GET /api/posts/4 200
+PATCH /api/posts/4 200
+DELETE /api/posts/4 204
+GET /api/posts/4 404
+
+Проверка запуска на локальной машине с Linux и PostgreSQL 16.2
+Демо на порту 8010 запускается и отвечает на /health.
+После SIGTERM и Ctrl+C процесс PostgreSQL завершился и освободил каталог.
+При повторном запуске запрос списка вернул сохранённые записи и фотографию.
+Обычный режим на порту 8000 открыл сайт и пустой список в новой базе.

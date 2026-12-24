@@ -1,5 +1,6 @@
 import argparse
 import os
+import signal
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -32,7 +33,11 @@ def main():
         app = create_app(dsn, folder / "uploads", port=port)
         print(f"TopTest: http://localhost:{port}/ui/", flush=True)
         print(f"Swagger UI: http://localhost:{port}/docs", flush=True)
-        uvicorn.run(app, host="127.0.0.1", port=port, proxy_headers=False)
+        previous = signal.signal(signal.SIGTERM, signal.default_int_handler)
+        try:
+            uvicorn.run(app, host="127.0.0.1", port=port, proxy_headers=False)
+        finally:
+            signal.signal(signal.SIGTERM, previous)
 
 
 if __name__ == "__main__":

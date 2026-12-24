@@ -46,7 +46,6 @@ participant "Интерфейс" as I
 participant "API" as A
 database "PostgreSQL" as D
 collections "Файлы" as F
-' OpenAPI 0.1.0: multipart/form-data. Если аватар не выбран, часть image отсутствует.
 U -> I : Открыть регистрацию
 I --> U : Показать форму
 U -> I : Заполнить поля

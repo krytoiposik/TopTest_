@@ -1,0 +1,10 @@
+fastapi==0.135.1
+uvicorn==0.41.0
+psycopg[binary]==3.3.3
+pgserver==0.1.4
+python-multipart==0.0.22
+argon2-cffi==25.1.0
+Pillow==12.1.1
+PyYAML==6.0.3
+swagger-ui-bundle==1.1.0
+python-dotenv==1.2.2

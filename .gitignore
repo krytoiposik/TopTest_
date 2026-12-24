@@ -1,0 +1,17 @@
+.venv*/
+.env
+.local/
+__pycache__/
+*.py[cod]
+.coverage
+htmlcov/
+*.log
+*.pass
+*.dump
+*.pem
+*.key
+.idea/
+.vscode/
+.pytest_cache/
+.DS_Store
+Thumbs.db

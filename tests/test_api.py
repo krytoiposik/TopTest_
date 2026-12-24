@@ -5,6 +5,7 @@ import tempfile
 import unittest
 
 from fastapi.testclient import TestClient
+from openapi_schema_validator import OAS30ReadValidator
 from openapi_spec_validator import validate
 from PIL import Image
 import yaml
@@ -68,6 +69,27 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.api.get("/assets/swagger-ui.css").status_code, 200)
         self.assertEqual(self.api.get("/assets/missing").status_code, 404)
         self.assertEqual(self.api.get("/health").json(), {"status": "ok", "database": "postgresql"})
+
+    def test_response_examples(self):
+        spec = self.api.get("/openapi.json").json()
+        validator = OAS30ReadValidator(spec, format_checker=OAS30ReadValidator.FORMAT_CHECKER)
+        for path, operations in spec["paths"].items():
+            for method, operation in operations.items():
+                for status, response in operation["responses"].items():
+                    if "$ref" in response:
+                        response = spec["components"]["responses"][response["$ref"].split("/")[-1]]
+                    if status == "204":
+                        self.assertNotIn("content", response)
+                        continue
+                    content = response["content"]["application/json"]
+                    examples = ([content["example"]] if "example" in content else
+                                [e["value"] for e in content.get("examples", {}).values()])
+                    with self.subTest(path=path, method=method, status=status):
+                        self.assertTrue(examples)
+                        for example in examples:
+                            validator.evolve(schema=content["schema"]).validate(example)
+                            if int(status) >= 400:
+                                self.assertEqual(example["code"], int(status))
 
     def test_registration_errors(self):
         self.account()
@@ -144,6 +166,35 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(result.status_code, 400)
         self.assertEqual(self.api.get("/api/posts").json(), [])
         self.assertEqual(self.api.get("/media/admin.pass").status_code, 404)
+
+    def test_photo_size_boundary(self):
+        headers = self.account()
+        jpeg = photo("JPEG")["image"][1]
+        data = jpeg.ljust(MAX_SIZE, b"\x00")
+        for size, expected in [(data, 200), (data + b"x", 400)]:
+            files = {"image": ("photo.jpg", size, "image/jpeg")}
+            result = self.api.post("/api/createPost", headers=headers, data=POST, files=files)
+            self.assertEqual(result.status_code, expected)
+        posts = self.api.get("/api/posts").json()
+        self.assertEqual(len(posts), 1)
+        self.assertEqual(self.api.get(posts[0]["mainImage"]["cdnUrl"]).content, data)
+
+    def test_publication_field_boundaries(self):
+        headers = self.account()
+        data = dict(title="А" * 40, description="Б" * 100, content="В" * 1000)
+        result = self.api.post("/api/createPost", data=data, headers=headers)
+        self.assertEqual(result.status_code, 200)
+        path = "/api/posts/" + str(result.json()["item"]["id"])
+        for field in data:
+            for value in ("", data[field] + "я"):
+                with self.subTest(field=field, length=len(value)):
+                    form = data | {field: value}
+                    self.assertEqual(self.api.post("/api/createPost", data=form, headers=headers).status_code, 400)
+                    self.assertEqual(self.api.patch(path, data={field: value}, headers=headers).status_code, 400)
+        saved = self.api.get(path, headers=headers).json()
+        self.assertEqual({key: saved[key] for key in data}, data)
+        self.assertIsNone(saved["mainImage"])
+        self.assertEqual(self.api.get("/api/posts").json(), [saved])
 
     def test_owner_only(self):
         owner = self.account()

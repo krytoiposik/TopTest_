@@ -79,8 +79,8 @@ paths:
                     - path: phone
                       code: '4'
                       message: предоставленный телефон "+79990000001" не является уникальным
-      description: Проверить поля и уникальность username и phone до создания пользователя. При совпадении обоих значений
-        показать обе ошибки под соответствующими полями. Пароль не возвращать, хранить только хеш.
+      description: При совпадении логина и телефона вернуть обе ошибки. После успешной регистрации иконка ключа
+        показывает логин и пароль только из текущей формы. Дополнительного запроса нет. Сервер хранит хеш и не возвращает пароль.
   /api/login:
     post:
       tags:
@@ -182,17 +182,14 @@ paths:
                       mainImage: null
                       createdAt: '2026-12-17T10:00:00Z'
         '400':
-          description: Некорректные поля или файл. ТЗ фиксирует HTTP 400 и поле message, но не полный формат ошибки.
+          description: Не заполнены обязательные поля, превышена длина текста или не подходит файл.
           content:
             application/json:
               schema:
-                type: object
-                required:
-                - message
-                properties:
-                  message:
-                    type: string
+                $ref: '#/components/schemas/ApiError'
               example:
+                error: critical
+                code: 400
                 message: Невозможно создать пост, заполните поля
         '403':
           $ref: '#/components/responses/Forbidden'
@@ -283,11 +280,15 @@ paths:
                 code: 404
                 message: Такого поста не существует
         '400':
-          description: Некорректный ID или данные формы
+          description: Некорректный ID
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+              example:
+                error: critical
+                code: 400
+                message: ID поста должен быть целым числом
       description: Передать целочисленный ID из карточки или адреса страницы и X-Auth-Token. При 404 показать сообщение и
         переход к ленте.
     patch:
@@ -328,6 +329,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+              examples:
+                noToken:
+                  summary: Нет действующего токена
+                  value:
+                    error: Необходимо авторизоваться
+                    code: 403
+                    message: No API token provided or is not valid
+                notAuthor:
+                  summary: Пост принадлежит другому пользователю
+                  value:
+                    error: Forbidden
+                    code: 403
+                    message: Изменять и удалять пост может только автор
         '404':
           description: Пост не найден
           content:
@@ -344,6 +358,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+              examples:
+                invalidId:
+                  summary: Некорректный ID
+                  value:
+                    error: critical
+                    code: 400
+                    message: ID поста должен быть целым числом
+                emptyUpdate:
+                  summary: Нет изменений
+                  value:
+                    error: critical
+                    code: 400
+                    message: Укажите хотя бы одно изменение
       description: Передайте только изменяемые поля или фото. Пустые поля отключите в Swagger UI.
       requestBody:
         required: true
@@ -373,6 +400,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+              examples:
+                noToken:
+                  summary: Нет действующего токена
+                  value:
+                    error: Необходимо авторизоваться
+                    code: 403
+                    message: No API token provided or is not valid
+                notAuthor:
+                  summary: Пост принадлежит другому пользователю
+                  value:
+                    error: Forbidden
+                    code: 403
+                    message: Изменять и удалять пост может только автор
         '404':
           description: Пост не найден
           content:
@@ -384,11 +424,15 @@ paths:
                 code: 404
                 message: Такого поста не существует
         '400':
-          description: Некорректный ID или данные формы
+          description: Некорректный ID
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+              example:
+                error: critical
+                code: 400
+                message: ID поста должен быть целым числом
         '204':
           description: Пост удалён
 components:

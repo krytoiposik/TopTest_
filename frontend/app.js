@@ -15,17 +15,20 @@ function go(page){
   else history.pushState(null,'',path)
   render()
 }
-function showKey(container){
-  if(!pendingKey)return
+const registrationNoticeTime=15000
+function showKey(container,{onReveal=()=>{},onHide=()=>{},onExpire=()=>{}}={}){
+  if(!pendingKey)return ()=>{}
   let credentials=pendingKey
   pendingKey=null
   const key=document.createElement('button')
   key.className='key'
   key.type='button'
   key.setAttribute('aria-expanded','false')
+  key.setAttribute('aria-controls','registrationCredentials')
   key.textContent='🔑 Показать данные для входа'
   const details=document.createElement('div')
   details.className='credentials'
+  details.id='registrationCredentials'
   details.hidden=true
   let timer
   function hide(){
@@ -36,21 +39,60 @@ function showKey(container){
     key.textContent='🔑 Показать данные для входа'
   }
   key.onclick=()=>{
-    if(!details.hidden)return hide()
+    if(!details.hidden){hide();onHide();return}
     details.textContent='Логин: '+credentials.name+'\nПароль: '+credentials.password
     details.hidden=false
     key.setAttribute('aria-expanded','true')
     key.textContent='🔑 Скрыть данные'
-    timer=setTimeout(hide,15000)
+    onReveal()
+    timer=setTimeout(()=>{hide();onExpire()},registrationNoticeTime)
   }
   container.append(key,details)
-  forgetKey=()=>{
+  return ()=>{
     hide()
     credentials=null
     key.remove()
     details.remove()
-    forgetKey=()=>{}
   }
+}
+function showSuccessNotice(username){
+  const notice=document.createElement('div')
+  notice.className='successNotice'
+  notice.tabIndex=-1
+  notice.innerHTML='<span aria-hidden="true">✓</span><div class="noticeBody">'+
+    '<div role="status" aria-live="polite" aria-atomic="true"></div>'+
+    '<div class="noticeActions"></div></div>'+
+    '<button type="button" class="noticeClose" aria-label="Закрыть уведомление" title="Закрыть уведомление">×</button>'
+  document.body.append(notice)
+  notice.querySelector('[role=status]').innerHTML='<h2>Аккаунт успешно создан!</h2><p>Вы вошли как <strong>@'+esc(username)+'</strong>.</p>'
+  const deadline=Date.now()+registrationNoticeTime
+  let timer
+  let clearCredentials=()=>{}
+  function removeNotice(restoreFocus=false){
+    clearTimeout(timer)
+    const focused=notice.contains(document.activeElement)
+    clearCredentials()
+    notice.remove()
+    if(forgetKey===removeNotice)forgetKey=()=>{}
+    if(restoreFocus&&focused)main.querySelector('.blogStart h1')?.focus({preventScroll:true})
+  }
+  const dismiss=()=>removeNotice(true)
+  function schedule(){
+    clearTimeout(timer)
+    const remaining=deadline-Date.now()
+    if(remaining<=0)dismiss()
+    else timer=setTimeout(dismiss,remaining)
+  }
+  clearCredentials=showKey(notice.querySelector('.noticeActions'),{
+    onReveal:()=>clearTimeout(timer),
+    onHide:schedule,
+    onExpire:dismiss
+  })
+  notice.querySelector('.noticeClose').onclick=dismiss
+  notice.onkeydown=event=>{if(event.key==='Escape'){event.preventDefault();dismiss()}}
+  forgetKey=removeNotice
+  schedule()
+  notice.focus({preventScroll:true})
 }
 window.addEventListener('pagehide',()=>{forgetKey();pendingKey=null})
 function session(data) {
@@ -405,16 +447,12 @@ async function render(){
       }
       editor()
       main.insertAdjacentHTML('afterbegin',
-        '<div class="blogStart"><h1>Блог</h1>'+
-        '<div class="successNotice" role="status" tabindex="-1">'+
-        '<span aria-hidden="true">✓</span><div><h2>Аккаунт успешно создан!</h2>'+
-        '<p>Вы вошли как <strong>@'+esc(user.username)+'</strong>.</p>'+
-        '<p>Напишите первую публикацию ниже или <a href="/blog">посмотрите другие записи</a>.</p></div></div></div>')
-      showKey(main.querySelector('.successNotice div'))
-      main.querySelector('.successNotice').focus({preventScroll:true})
+        '<div class="blogStart"><h1 tabindex="-1">Блог</h1>'+
+        '<p>Напишите первую публикацию ниже или <a href="/blog">посмотрите другие записи</a>.</p></div>')
+      showSuccessNotice(user.username)
       return
     }
-    if(route==='created'){auth(true);showKey(main.querySelector('section'));return}
+    if(route==='created'){auth(true);forgetKey=showKey(main.querySelector('section'));return}
     if(route==='login'||route==='register')return auth(route==='register',route==='login'?registeredName:'')
     if(route==='new'||/^(post|edit)\/[0-9]+$/.test(route)){
       if(!user){nextPage=route;return auth(false,'','Войдите, чтобы продолжить.')}

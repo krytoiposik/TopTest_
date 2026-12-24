@@ -69,6 +69,7 @@ def scenario(page, url, width):
     page.set_default_timeout(10000)
     requests = []
     page.on("request", lambda r: requests.append(r.url) if "/api/" in r.url else None)
+    page.clock.install()
     page.goto(url)
     expect(page.get_by_role("heading", name="Создать аккаунт")).to_be_visible()
     register = page.get_by_role("button", name="Создать аккаунт")
@@ -102,10 +103,31 @@ def scenario(page, url, width):
         register.click()
     assert response.value.json()["item"]["id"] > 0
     expect(page.get_by_role("status").filter(has_text="Аккаунт успешно создан")).to_contain_text(name)
+    notice = page.locator(".successNotice")
+    expect(notice).to_have_css("position", "fixed")
+    box = notice.bounding_box()
+    viewport = page.viewport_size
+    assert box["width"] <= min(340, viewport["width"] - 24)
+    assert box["height"] < 160
+    assert 0 <= viewport["width"] - box["x"] - box["width"] <= 24
+    assert 0 <= viewport["height"] - box["y"] - box["height"] <= 24
+    if width == 375:
+        page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+        publish_box = page.get_by_role("button", name="Опубликовать").bounding_box()
+        assert publish_box["y"] + publish_box["height"] <= notice.bounding_box()["y"]
+    page.locator('[name="title"]').click()
+    expect(page.locator('[name="title"]')).to_be_focused()
     count = len(requests)
+    page.clock.fast_forward(12000)
     page.get_by_role("button", name="Показать данные для входа").click()
     expect(page.locator(".credentials")).to_contain_text("Demo123!")
     expect(page.locator(".credentials")).to_contain_text(name)
+    page.clock.fast_forward(4000)
+    expect(page.locator(".credentials")).to_be_visible()
+    page.clock.fast_forward(12000)
+    expect(notice).to_have_count(0)
+    expect(page.locator(".credentials, .key")).to_have_count(0)
+    assert "Demo123!" not in page.locator("body").inner_text()
     assert len(requests) == count
     assert page.evaluate("!JSON.stringify([localStorage,sessionStorage]).includes('Demo123!')")
     page.reload()
@@ -122,6 +144,19 @@ def scenario(page, url, width):
     expect(page.locator("img.thumb")).to_be_visible()
     register.click()
     expect(page.locator(".successNotice")).to_contain_text(name + "pic")
+    page.get_by_role("button", name="Показать данные для входа").click()
+    expect(page.locator(".credentials")).to_be_visible()
+    page.get_by_role("button", name="Закрыть уведомление").click()
+    expect(page.locator(".successNotice, .key, .credentials")).to_have_count(0)
+    expect(page.locator('[name="title"]')).to_be_visible()
+    page.get_by_role("button", name="Выйти").click()
+    page.goto(url + "/registration")
+    fill_account(name + "auto", width + 2)
+    register.click()
+    expect(page.get_by_role("status").filter(has_text="Аккаунт успешно создан")).to_contain_text(name + "auto")
+    page.clock.fast_forward(16000)
+    expect(page.locator(".successNotice, .key, .credentials")).to_have_count(0)
+    expect(page.locator('[name="title"]')).to_be_visible()
     page.get_by_role("button", name="Выйти").click()
     page.goto(url + "/login")
     login = page.get_by_role("button", name="Войти")

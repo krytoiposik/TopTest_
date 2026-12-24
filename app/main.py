@@ -89,6 +89,13 @@ def create_app(url, folder):
     def home():
         return RedirectResponse("/ui/")
 
+    @app.get("/registration")
+    @app.get("/login")
+    @app.get("/blog")
+    @app.get("/posts/{post_id:int}")
+    def frontend():
+        return FileResponse(ROOT / "frontend" / "index.html")
+
     @app.get("/docs")
     def docs():
         return HTMLResponse("""<!doctype html><html lang="ru"><head>

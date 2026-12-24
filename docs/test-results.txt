@@ -1,0 +1,44 @@
+TopTest • 24.12.2026
+python -m unittest tests.test_services tests.test_validation
+----------------------------------------------------------------------
+Ran 17 tests in 2.005s
+
+OK
+python -m coverage run -m unittest discover -v
+test_contract (tests.test_api.ApiTests.test_contract) ... ok
+test_demo_seed (tests.test_api.ApiTests.test_demo_seed) ... ok
+test_feed_and_restart (tests.test_api.ApiTests.test_feed_and_restart) ... ok
+test_hashes_avatar_and_session_expiry (tests.test_api.ApiTests.test_hashes_avatar_and_session_expiry) ... ok
+test_login_errors (tests.test_api.ApiTests.test_login_errors) ... ok
+test_owner_only (tests.test_api.ApiTests.test_owner_only) ... ok
+test_photo_size_boundary (tests.test_api.ApiTests.test_photo_size_boundary) ... ok
+test_post_errors (tests.test_api.ApiTests.test_post_errors) ... ok
+test_publication_field_boundaries (tests.test_api.ApiTests.test_publication_field_boundaries) ... ok
+test_registration_errors (tests.test_api.ApiTests.test_registration_errors) ... ok
+test_replace_and_remove_image (tests.test_api.ApiTests.test_replace_and_remove_image) ... ok
+test_response_examples (tests.test_api.ApiTests.test_response_examples) ... ok
+test_token_and_id (tests.test_api.ApiTests.test_token_and_id) ... ok
+test_bad_password (tests.test_services.Accounts.test_bad_password) ... ok
+test_duplicates (tests.test_services.Accounts.test_duplicates) ... ok
+test_login_and_session (tests.test_services.Accounts.test_login_and_session) ... ok
+test_missing_and_invalid_login (tests.test_services.Accounts.test_missing_and_invalid_login) ... ok
+test_registration (tests.test_services.Accounts.test_registration) ... ok
+test_create (tests.test_services.Publications.test_create) ... ok
+test_delete (tests.test_services.Publications.test_delete) ... ok
+test_invalid_changes (tests.test_services.Publications.test_invalid_changes) ... ok
+test_list_and_missing_post (tests.test_services.Publications.test_list_and_missing_post) ... ok
+test_owner_only (tests.test_services.Publications.test_owner_only) ... ok
+test_remove_photo (tests.test_services.Publications.test_remove_photo) ... ok
+test_update (tests.test_services.Publications.test_update) ... ok
+test_age (tests.test_validation.ValidationTests.test_age) ... ok
+test_invalid_registration (tests.test_validation.ValidationTests.test_invalid_registration) ... ok
+test_name_lengths (tests.test_validation.ValidationTests.test_name_lengths) ... ok
+test_password (tests.test_validation.ValidationTests.test_password) ... ok
+test_post_limits (tests.test_validation.ValidationTests.test_post_limits) ... ok
+----------------------------------------------------------------------
+Ran 30 tests in 29.754s
+
+OK
+python -m scripts.blog_e2e
+PASS TopTest 1440x900
+PASS TopTest 375x812

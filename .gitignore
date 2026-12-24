@@ -16,3 +16,5 @@ htmlcov/
 .pytest_cache/
 .DS_Store
 Thumbs.db
+allure-results/
+allure-report/

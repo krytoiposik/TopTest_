@@ -131,3 +131,23 @@ python -m coverage report --data-file=.coverage-unit --include="app/validation.p
 
 [ER-диаграмма](docs/TopTest.png) показывает связи между пользователями, сеансами входа, публикациями и изображениями. [Исходник для draw.io](docs/TopTest.drawio)
 
+
+## Allure: отчёт по автоматическим проверкам
+
+В активированном окружении Python 3.12 выполните из корня проекта:
+
+```bash
+python -m pip install -r requirements-allure.txt
+python -m playwright install chromium --only-shell
+python -m pytest -q tests qa/allure_browser.py --alluredir=allure-results --clean-alluredir --allure-no-capture
+```
+
+Команда запускает 31 существующую проверку API, сервисов и валидации, а также три сценария Chromium: блог на экранах 1440×900 и 375×812 и работа со Swagger UI. Базы временные, рабочий аккаунт и запущенный сервер не нужны. Мобильный размер окна не заменяет проверку на физическом телефоне.
+
+Чтобы собрать автономный HTML, нужны Java и Allure CLI 2.34.1. Если на компьютере уже есть Java и npm, установку CLI можно заменить командой:
+
+```bash
+npx --yes --package allure-commandline@2.34.1 allure generate allure-results --clean --single-file -o allure-report
+```
+
+При установленном CLI выполните `allure generate allure-results --clean --single-file -o allure-report`. Откройте `allure-report/index.html` в браузере. Для просмотра готового файла не нужны Python, Java, интернет или сервер.

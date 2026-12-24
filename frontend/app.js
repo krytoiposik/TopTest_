@@ -123,7 +123,7 @@ document.addEventListener('paste',event=>{
   if(files?.length && f?.choosePicture){event.preventDefault();f.choosePicture(files)}
 })
 function form(title,body,submit,footer='',intro=''){
-  main.innerHTML=intro+'<form novalidate><h1>'+title+'</h1>'+body+'<b role="alert"></b><button>'+submit+'</button>'+footer+'</form>'
+  main.innerHTML=intro+'<form novalidate><h1>'+title+'</h1>'+body+'<b role="alert"></b><button aria-live="polite">'+submit+'</button>'+footer+'</form>'
   const f=main.querySelector('form')
   for(const out of f.querySelectorAll('output')){
     const input=out.parentElement.nextElementSibling
@@ -163,21 +163,28 @@ function bind(f,send,login=false) {
     }
     data.delete('image')
     if(f.picture)data.set('image',f.picture)
+    const label=button.textContent
+    const progress=text=>{button.textContent=text}
     button.disabled=true
-    try {await send(data)}
+    progress(f.elements.firstName?'Создаём аккаунт…':login?'Входим в аккаунт…':'Сохраняем публикацию…')
+    try {await send(data,progress)}
     catch(e){
       if(login && e.status===401) error('password','Неверный логин или пароль')
       else if(Array.isArray(e.data?.message)){
         for(const item of e.data.message)error(item.path,({2:'Логин уже занят',4:'Телефон уже зарегистрирован'})[item.code]||item.message)
       } else if(e.status===401) {
         session(null)
-        nextPage=pageName
+        nextPage=location.hash.slice(1)||'blog'
         go('login')
       } else error('general',problem(e))
-    } finally {button.disabled=false;if(first){
-      first.focus({preventScroll:true})
-      first.closest('label').scrollIntoView({block:'center'})
-    }}
+    } finally {
+      button.disabled=false
+      button.textContent=label
+      if(first){
+        first.focus({preventScroll:true})
+        first.closest('label').scrollIntoView({block:'center'})
+      }
+    }
   }
 }
 function auth(register,username='',notice='') {
@@ -191,7 +198,7 @@ function auth(register,username='',notice='') {
   document.body.className=register?'access register':'access'
   const intro='<aside>'+brand+'<h2>Создавайте публикации, находите интересное и общайтесь.</h2><div class="by"><i>М</i><div>Мария Иванова<small>Уже делится моментами</small></div></div></aside>'
   if(location.hash==='#created' && registeredName){
-    main.innerHTML=intro+'<section><h1>Аккаунт создан</h1><p>Регистрация завершена. Войдите, чтобы открыть блог.</p><a class="btn" href="#login">Войти</a></section>'
+    main.innerHTML=intro+'<section><h1>Аккаунт создан</h1><p>Автоматический вход не удался. Войдите с логином <strong>'+esc(registeredName)+'</strong> и паролем, который вы указали при регистрации.</p><a class="btn" href="#login">Войти</a></section>'
     return
   }
   let body='<p>'+(register?'Присоединяйтесь к сообществу TopTest':notice||'Войдите, чтобы продолжить')+'</p>'
@@ -203,9 +210,10 @@ function auth(register,username='',notice='') {
   const f=form(register?'Создать аккаунт':'С возвращением!',body,register?'Создать аккаунт':'Войти',
     '<footer>'+(register?'Уже есть аккаунт? <a href="#login">Войти</a>':'Нет аккаунта? <a href="#register">Зарегистрироваться</a>')+'</footer>',intro)
   if(register)f.elements.phone.oninput=e=>{e.target.value=e.target.value.replace(/[ ()-]/g,'')}
-  bind(f,async data=>{
+  bind(f,async (data,progress)=>{
     if(register){
       await api('registration','POST',data)
+      progress('Аккаунт создан. Входим…')
       registeredName=data.get('username')
       nextPage='welcome'
       try{
@@ -306,14 +314,20 @@ async function render(){
   const route=location.hash.slice(1)||'register'
   window.scrollTo(0,0)
   document.body.className=''
-  nav.innerHTML=user?'<a href="#blog">Блог</a><button aria-label="Выйти" title="Выйти">'+esc(user.username[0].toUpperCase())+'</button>':'<a href="#login">Войти</a><a href="#register">Регистрация</a>'
+  nav.innerHTML=user?'<a href="#blog">Блог</a><span class="signedIn">@'+esc(user.username)+'</span><button aria-label="Выйти" title="Выйти">'+esc(user.username[0].toUpperCase())+'</button>':'<a href="#login">Войти</a><a href="#register">Регистрация</a>'
   if(user)nav.querySelector('button').onclick=()=>{session(null);registeredName='';nextPage='blog';go('login')}
   main.innerHTML='<section>Загрузка…</section>'
   try{
     if(route==='welcome'){
       if(!user){nextPage='welcome';return auth(false,registeredName)}
       editor()
-      main.insertAdjacentHTML('afterbegin','<div class="blogStart"><h1>Блог</h1><p>Аккаунт создан. Напишите первую публикацию или <a href="#blog">посмотрите другие записи</a>.</p></div>')
+      main.insertAdjacentHTML('afterbegin',
+        '<div class="blogStart"><h1>Блог</h1>'+
+        '<div class="successNotice" role="status" tabindex="-1">'+
+        '<span aria-hidden="true">✓</span><div><h2>Аккаунт успешно создан!</h2>'+
+        '<p>Вы вошли как <strong>@'+esc(user.username)+'</strong>.</p>'+
+        '<p>Напишите первую публикацию ниже или <a href="#blog">посмотрите другие записи</a>.</p></div></div></div>')
+      main.querySelector('.successNotice').focus({preventScroll:true})
       return
     }
     if(route==='created')return auth(true)

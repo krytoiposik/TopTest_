@@ -178,3 +178,18 @@ article .expand{min-height:34px}
  article .story p{font-size:15px}
  article .expand{font-size:13px;min-height:30px}
 }
+.successNotice{display:flex;align-items:flex-start;gap:14px;margin-top:14px;padding:18px;border:1px solid #88ceb3;border-radius:20px;background:#edfff7;color:#104c39;overflow-wrap:anywhere}
+.successNotice>span{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:#137658;color:white;font-size:23px}
+.successNotice h2{font-size:21px}
+.successNotice p{margin:4px 0 0;font-size:15px}
+.successNotice a{text-decoration:underline;text-underline-offset:3px}
+.successNotice:focus{outline:none}
+.signedIn{font-weight:600;max-width:22vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+form button:disabled{opacity:1;background:#46378d;cursor:progress}
+@media(max-width:540px){
+ nav{gap:9px}
+ .successNotice{padding:14px;gap:10px}
+ .successNotice h2{font-size:18px}
+ .successNotice p{font-size:14px}
+ .successNotice>span{width:28px;height:28px;font-size:18px}
+}

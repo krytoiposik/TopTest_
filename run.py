@@ -9,7 +9,6 @@ from dotenv import load_dotenv
 from app.database import ROOT
 from app.local_db import local_database
 from app.main import create_app
-from app.viewer import attach_viewer
 
 
 def main():
@@ -31,9 +30,6 @@ def main():
             from app.demo import prepare_demo
             prepare_demo(dsn, folder / "uploads")
         app = create_app(dsn, folder / "uploads")
-        if not url:
-            attach_viewer(app, demo)
-            print(f"PostgreSQL: http://localhost:{port}/database", flush=True)
         print(f"Swagger UI: http://localhost:{port}/docs", flush=True)
         uvicorn.run(app, host="127.0.0.1", port=port, proxy_headers=False)
 

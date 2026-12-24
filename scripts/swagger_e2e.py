@@ -54,9 +54,6 @@ with sync_playwright() as pw:
     assert item["mainImage"] and item["authorId"] == user["id"]
     assert page.request.get(item["mainImage"]["cdnUrl"]).status == 200
     assert item in execute(open_block("listPosts"), "GET")
-    viewer = page.request.get(f"http://127.0.0.1:{args.port}/database")
-    if viewer.ok:
-        assert item["title"] in viewer.text()
 
     def by_id(op):
         block = open_block(op)
@@ -73,8 +70,6 @@ with sync_playwright() as pw:
             box.first.uncheck()
     edited = execute(patch, "PATCH")
     assert edited == item | {"title": "Изменено"}
-    if viewer.ok:
-        assert edited["title"] in page.request.get(viewer.url).text()
     execute(by_id("deletePost"), "DELETE", 204)
     execute(by_id("getPost"), "GET", 404)
     browser.close()

@@ -16,7 +16,6 @@ from app.demo import prepare_demo
 from app.images import MAX_SIZE
 from app.local_db import local_database
 from app.main import create_app
-from app.viewer import attach_viewer
 from tests.test_validation import POST, USER
 
 
@@ -63,22 +62,6 @@ class ApiTests(unittest.TestCase):
         self.assertEqual({k: item[k] for k in POST}, POST)
         return item
 
-    def test_database_view(self):
-        app = create_app(self.url, self.folder)
-        attach_viewer(app)
-        headers = self.account()
-        with TestClient(app) as view:
-            self.assertNotIn(USER["phone"], view.get("/database?table=users").text)
-            self.assertNotIn(USER["username"], view.get("/database?table=users").text)
-            sessions = view.get("/database?table=sessions").text
-            self.assertNotIn(headers["X-Auth-Token"], sessions)
-            self.assertNotIn(token_hash(headers["X-Auth-Token"]), sessions)
-            self.assertIn("FK → users.id", view.get("/database?view=columns").text)
-            self.assertEqual(view.get("/database?table=pg_roles").status_code, 404)
-            self.assertEqual(view.post("/database").status_code, 405)
-            self.assertIn("Таблица пока пуста", view.get("/database").text)
-            self.api.post("/api/createPost", headers=headers, data=POST | {"title": "<b>Тест</b>"})
-            self.assertIn("&lt;b&gt;Тест&lt;/b&gt;", view.get("/database").text)
 
     def test_demo_seed(self):
         prepare_demo(self.url, self.folder)
@@ -87,14 +70,6 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(feed), 3)
         self.assertEqual(len({p["authorId"] for p in feed}), 2)
         self.assertEqual(self.api.get(feed[0]["mainImage"]["cdnUrl"]).status_code, 200)
-        app = create_app(self.url, self.folder)
-        attach_viewer(app, demo=True)
-        with TestClient(app) as view:
-            self.assertIn("anna01", view.get("/database?table=users").text)
-            for key in ("users", "images", "posts", "sessions", "schema_migrations"):
-                for mode in ("rows", "columns"):
-                    response = view.get(f"/database?table={key}&view={mode}")
-                    self.assertIn(f"public.{key}", response.text)
 
     def test_contract(self):
         spec = self.api.get("/openapi.json").json()

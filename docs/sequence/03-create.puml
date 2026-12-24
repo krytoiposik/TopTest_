@@ -1,33 +1,87 @@
 @startuml
 hide footbox
+skinparam backgroundColor white
 skinparam shadowing false
-actor "Пользователь" as P0
-boundary "Интерфейс" as P1
-control "API" as P2
-database "PostgreSQL" as P3
-collections "Файлы" as P4
-P0 -> P1 : Заполнить поля и нажать Save
-P1 -> P2 : POST /api/createPost\nmultipart + X-Auth-Token
-P2 -> P3 : Проверить сеанс по хешу
-P3 --> P2 : Автор или нет доступа
-alt Сеанс отсутствует или истёк
-P2 --> P1 : 403 · требуется вход
-P1 --> P0 : Предложить вход
-else Сеанс действителен
-P2 -> P2 : Проверить title, description, content
-alt Ошибка полей или фото (JPG, JPEG, PNG до 2 МБ)
-P2 --> P1 : 400 · ошибки полей
-P1 --> P0 : Показать ошибки формы
-else Проверка пройдена
-opt Приложена фотография
-P2 -> P4 : Сохранить файл
-P4 --> P2 : Путь к файлу
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontColor #182639
+skinparam defaultFontSize 14
+skinparam roundcorner 6
+skinparam padding 3
+skinparam dpi 180
+skinparam sequence {
+  MessageAlign center
+  ArrowColor #294968
+  ArrowFontColor #182639
+  ArrowFontSize 14
+  LifeLineBorderColor #758799
+  ParticipantBackgroundColor #EFF4F9
+  ParticipantBorderColor #294968
+  ParticipantFontStyle bold
+  ActorBorderColor #294968
+  ActorBackgroundColor white
+  GroupBorderColor #61788E
+  GroupHeaderFontColor #203C58
+  GroupFontColor #203C58
+  GroupBackgroundColor #E8F0F7
+  GroupBodyBackgroundColor white
+  GroupBorderThickness 1
+  GroupHeaderFontSize 13
+  GroupFontSize 13
+  DividerBackgroundColor white
+  DividerBorderColor #61788E
+  DividerFontColor #203C58
+}
+skinparam databaseBackgroundColor #EFF4F9
+skinparam databaseBorderColor #294968
+skinparam collectionsBorderColor #294968
+skinparam collectionsBackgroundColor #EFF4F9
+skinparam ParticipantPadding 24
+skinparam BoxPadding 10
+skinparam noteBackgroundColor #F6F8FB
+skinparam noteBorderColor #758799
+skinparam noteFontSize 13
+skinparam sequenceMessageSpan false
+actor "Пользователь" as U
+participant "Интерфейс" as I
+participant "API" as A
+database "PostgreSQL" as D
+collections "Файлы" as F
+' OpenAPI 0.1.0: multipart/form-data, image передаётся только при выборе файла.
+U -> I : Нажать «+» в ленте
+I --> U : Показать форму публикации
+U -> I : Заполнить заголовок,\nописание и текст
+opt Выбрана фотография
+  U -> I : Прикрепить файл
+  I -> I : Проверить формат и размер фото\nJPG, JPEG, PNG до 2 МБ
 end
-P2 -> P3 : Записать пост, автора и связь с фото
-P3 --> P2 : Сохранённая публикация
-P2 --> P1 : 200 · item с фото или без него
-P1 -> P1 : Обновить ленту
-P1 --> P0 : Открыть созданный пост
+U -> I : Нажать Save
+I -> I : Проверить заполнение и длину полей
+break Ошибка формы или недопустимое фото
+  I --> U : Указать ошибку. Для пустого поста:\n«Невозможно создать пустой пост»
 end
+I -> A : **POST /api/createPost**\nX-Auth-Token в заголовке\ntitle, description, content\nimage — необязательный файл
+
+opt Заголовок X-Auth-Token передан
+  A -> D : Найти сеанс по хешу токена\nи проверить срок действия
+  D --> A : user_id или пустой результат
 end
+break Токен отсутствует, недействителен или просрочен
+  A --> I : **403** · Необходимо авторизоваться
+  I --> U : Предложить вход
+end
+
+A -> A : Проверить title (1–40), description (1–100),\ncontent (1–1000), формат и размер фото
+break Некорректные данные запроса
+  A --> I : **400** · message с причиной ошибки\nПри пропуске полей: «Невозможно\nсоздать пост, заполните поля»
+  I --> U : Показать сообщение в форме
+end
+opt Получен файл image
+  A -> F : Сохранить фото
+  F --> A : Путь к файлу
+end
+A -> D : Сохранить пост и данные фото\nв одной транзакции. Автор — из сеанса\nБез фото: main_image_id = NULL
+D --> A : Данные поста и сведения о фото
+A --> I : **200** · item с данными поста\nmainImage = {id, cdnUrl} или null
+I -> I : Обновить ленту по item
+I --> U : Открыть созданный пост по item.id
 @enduml

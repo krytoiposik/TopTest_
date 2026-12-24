@@ -1,28 +1,78 @@
 @startuml
 hide footbox
+skinparam backgroundColor white
 skinparam shadowing false
-actor "Пользователь" as P0
-boundary "Интерфейс" as P1
-control "API" as P2
-database "PostgreSQL" as P3
-P0 -> P1 : Ввести логин и пароль
-P1 -> P2 : POST /api/login\nJSON · username, password
-alt Не заполнено поле
-P2 --> P1 : 400 · ошибка поля
-else Поля заполнены
-P2 -> P3 : Найти аккаунт по username
-P3 --> P2 : Аккаунт с хешем или пусто
-P2 -> P2 : Сверить пароль с хешем
-alt Аккаунт не найден или пароль неверен
-P2 --> P1 : 401 · неверные данные
-P1 --> P0 : Предложить повторный ввод
-else Данные верны
-P2 -> P2 : Создать токен
-P2 -> P3 : Сохранить хеш токена и срок
-P3 --> P2 : Сеанс создан
-P2 --> P1 : 200 · id, username, token, roles
-P1 -> P1 : Сохранить токен
-P1 --> P0 : Открыть ленту
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontColor #182639
+skinparam defaultFontSize 14
+skinparam roundcorner 6
+skinparam padding 3
+skinparam dpi 180
+skinparam sequence {
+  MessageAlign center
+  ArrowColor #294968
+  ArrowFontColor #182639
+  ArrowFontSize 14
+  LifeLineBorderColor #758799
+  ParticipantBackgroundColor #EFF4F9
+  ParticipantBorderColor #294968
+  ParticipantFontStyle bold
+  ActorBorderColor #294968
+  ActorBackgroundColor white
+  GroupBorderColor #61788E
+  GroupHeaderFontColor #203C58
+  GroupFontColor #203C58
+  GroupBackgroundColor #E8F0F7
+  GroupBodyBackgroundColor white
+  GroupBorderThickness 1
+  GroupHeaderFontSize 13
+  GroupFontSize 13
+  DividerBackgroundColor white
+  DividerBorderColor #61788E
+  DividerFontColor #203C58
+}
+skinparam databaseBackgroundColor #EFF4F9
+skinparam databaseBorderColor #294968
+skinparam collectionsBorderColor #294968
+skinparam collectionsBackgroundColor #EFF4F9
+skinparam ParticipantPadding 24
+skinparam BoxPadding 10
+skinparam noteBackgroundColor #F6F8FB
+skinparam noteBorderColor #758799
+skinparam noteFontSize 13
+skinparam sequenceMessageSpan false
+actor "Пользователь" as U
+participant "Интерфейс" as I
+participant "API" as A
+database "PostgreSQL" as D
+U -> I : Ввести логин и пароль,\nнажать Login
+I -> I : Проверить, что оба поля заполнены\nЛогин: 3–20 латинских букв или цифр
+break Ошибка формы
+  I --> U : Показать ошибку под полем.\nЗапрос не отправлять
 end
+I -> A : **POST /api/login**\nJSON {username, password}
+A -> A : Проверить наличие обоих полей
+note over I, A
+  При прямом запросе без username или password
+  API возвращает **400** до обращения к базе.
+end note
+A -> D : Найти пользователя по username
+D --> A : id, username, password_hash, role\nили пустой результат
+opt Учётная запись найдена
+  A -> A : Сверить пароль с хешем
+end
+alt Аккаунт не найден или пароль неверен
+  A --> I : **401** · Invalid credentials.
+  I --> U : Проверьте логин и пароль
+else Данные верны
+  A -> A : Создать токен и вычислить его хеш
+  A -> D : Сохранить сеанс в sessions\n(user_id, token_hash, expires_at)
+  D --> A : Сеанс создан
+  A --> I : **200** · id, username, token,\nroles = ["R_USER"]
+  I -> I : Сохранить token для запросов\nс заголовком X-Auth-Token
+  I --> U : Открыть ленту
+else Другая ошибка при входе
+  A --> I : Ошибка сервера
+  I --> U : Ошибка. Попробуйте еще раз позже
 end
 @enduml

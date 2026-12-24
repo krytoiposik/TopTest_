@@ -1,4 +1,5 @@
 import json
+import os
 import re
 from contextlib import asynccontextmanager
 
@@ -63,7 +64,7 @@ class RequestLimit:
         await self.app(scope, limited, send)
 
 
-def create_app(url, folder):
+def create_app(url, folder, *, port=None):
     @asynccontextmanager
     async def startup(app):
         folder.mkdir(parents=True, exist_ok=True)
@@ -75,7 +76,12 @@ def create_app(url, folder):
     app.state.url = url
     app.mount("/ui", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")
     app.add_middleware(RequestLimit)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+    hosts = ["localhost", "127.0.0.1", "testserver"]
+    space = os.getenv("CODESPACE_NAME", "")
+    domain = os.getenv("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "app.github.dev")
+    if port and re.fullmatch(r"[a-z0-9-]+", space) and re.fullmatch(r"[a-z0-9.-]+", domain):
+        hosts.append(f"{space}-{port}.{domain}")
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
     spec = yaml.safe_load(SPEC.read_text(encoding="utf-8"))
     app.openapi = lambda: spec
 

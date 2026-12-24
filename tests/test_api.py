@@ -3,6 +3,7 @@ from pathlib import Path
 import socket
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from openapi_schema_validator import OAS30ReadValidator
@@ -70,6 +71,16 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(feed), 3)
         self.assertEqual(len({p["authorId"] for p in feed}), 2)
         self.assertEqual(self.api.get(feed[0]["mainImage"]["cdnUrl"]).status_code, 200)
+
+    @patch.dict("os.environ", {"CODESPACE_NAME": "test-space",
+                               "GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN": "app.github.dev"})
+    def test_forwarded_port(self):
+        with TestClient(create_app(self.url, self.folder, port=8010)) as api:
+            address = "test-space-8010.app.github.dev"
+            self.assertEqual(api.get("/ui/", headers={"host": address}).status_code, 200)
+            self.assertEqual(api.get("/health", headers={"host": address}).json()["status"], "ok")
+            for host in ("another-8010.app.github.dev", "test-space-8000.app.github.dev"):
+                self.assertEqual(api.get("/health", headers={"host": host}).status_code, 400)
 
     def test_contract(self):
         spec = self.api.get("/openapi.json").json()

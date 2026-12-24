@@ -11,7 +11,8 @@ let forgetKey=()=>{}
 function go(page){
   const paths={login:'/login',blog:'/blog',register:'/registration'}
   const path=page.startsWith('post/')?'/posts/'+page.slice(5):paths[page]||'/ui/#'+page
-  history.pushState(null,'',path)
+  if(page==='welcome')history.replaceState(null,'',path)
+  else history.pushState(null,'',path)
   render()
 }
 function showKey(container){
@@ -277,11 +278,10 @@ function auth(register,username='',notice='') {
       progress('Аккаунт создан. Входим…')
       registeredName=data.get('username')
       pendingKey={name:registeredName,password:data.get('password')}
-      nextPage='welcome'
+      nextPage='blog'
       try{
         session(await api('login','POST',JSON.stringify({username:registeredName,password:data.get('password')})))
         registeredName=''
-        nextPage='blog'
         go('welcome')
       }catch{
         go('created')
@@ -377,14 +377,18 @@ async function render(){
   const path=location.pathname
   const route=location.hash.slice(1)||(path.startsWith('/posts/')?'post/'+path.slice(7):path==='/login'?'login':path==='/blog'?'blog':'register')
   if(!['welcome','created'].includes(route))pendingKey=null
+  document.querySelector('#viewer')?.close()
   window.scrollTo(0,0)
   document.body.className=''
-  nav.innerHTML=user?'<a href="/blog">Блог</a><span class="signedIn">@'+esc(user.username)+'</span><button aria-label="Выйти" title="Выйти">'+esc(user.username[0].toUpperCase())+'</button>':'<a href="/login">Войти</a><a href="/registration">Регистрация</a>'
+  nav.innerHTML=user?'<a href="/blog">Блог</a><span class="signedIn">@'+esc(user.username)+'</span><button aria-label="Выйти" title="Выйти"><span>'+esc(user.username[0].toUpperCase())+'</span>Выйти</button>':'<a href="/login">Войти</a><a href="/registration">Регистрация</a>'
   if(user)nav.querySelector('button').onclick=()=>{session(null);registeredName='';nextPage='blog';go('login')}
   main.innerHTML='<section>Загрузка…</section>'
   try{
     if(route==='welcome'){
-      if(!user){nextPage='welcome';return auth(false,registeredName)}
+      if(!pendingKey || !user){
+        history.replaceState(null,'',user?'/blog':'/login')
+        return render()
+      }
       editor()
       main.insertAdjacentHTML('afterbegin',
         '<div class="blogStart"><h1>Блог</h1>'+
@@ -451,5 +455,10 @@ async function render(){
     main.querySelector('button').onclick=render
   }
 }
+window.addEventListener('pageshow', event=>{
+  if(!event.persisted)return
+  user=JSON.parse(sessionStorage.getItem('user')||'null')
+  render()
+})
 window.onpopstate=render
 render()

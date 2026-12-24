@@ -1,30 +1,84 @@
 @startuml
 hide footbox
+skinparam backgroundColor white
 skinparam shadowing false
-actor "Пользователь" as P0
-boundary "Интерфейс" as P1
-control "API" as P2
-database "PostgreSQL" as P3
-P0 -> P1 : Карточка или /posts/{number}
-P1 -> P1 : Извлечь целочисленный ID
-P1 -> P2 : GET /api/posts/{post_id}\nGET по ID + X-Auth-Token
-P2 -> P3 : Проверить сеанс по хешу
-P3 --> P2 : Статус сеанса
-alt Нет действующего токена
-P2 --> P1 : 403 · требуется вход
-P1 --> P0 : Предложить авторизацию
-else Доступ разрешён
-P2 -> P3 : Найти пост и фото по ID поста
-P3 --> P2 : Публикация или пусто
-alt Пост отсутствует
-P2 --> P1 : 404 · пост не найден
-P1 --> P0 : Такого поста не существует
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontColor #182639
+skinparam defaultFontSize 14
+skinparam roundcorner 6
+skinparam padding 3
+skinparam dpi 180
+skinparam sequence {
+  MessageAlign center
+  ArrowColor #294968
+  ArrowFontColor #182639
+  ArrowFontSize 14
+  LifeLineBorderColor #758799
+  ParticipantBackgroundColor #EFF4F9
+  ParticipantBorderColor #294968
+  ParticipantFontStyle bold
+  ActorBorderColor #294968
+  ActorBackgroundColor white
+  GroupBorderColor #61788E
+  GroupHeaderFontColor #203C58
+  GroupFontColor #203C58
+  GroupBackgroundColor #E8F0F7
+  GroupBodyBackgroundColor white
+  GroupBorderThickness 1
+  GroupHeaderFontSize 13
+  GroupFontSize 13
+  DividerBackgroundColor white
+  DividerBorderColor #61788E
+  DividerFontColor #203C58
+}
+skinparam databaseBackgroundColor #EFF4F9
+skinparam databaseBorderColor #294968
+skinparam collectionsBorderColor #294968
+skinparam collectionsBackgroundColor #EFF4F9
+skinparam ParticipantPadding 24
+skinparam BoxPadding 10
+skinparam noteBackgroundColor #F6F8FB
+skinparam noteBorderColor #758799
+skinparam noteFontSize 13
+skinparam sequenceMessageSpan false
+actor "Пользователь" as U
+participant "Интерфейс" as I
+participant "API" as A
+database "PostgreSQL" as D
+alt Переход из ленты
+  U -> I : Выбрать карточку
+  I -> I : Взять id выбранного поста
+else Прямая ссылка
+  U -> I : Открыть /posts/{number}
+  I -> I : Прочитать id из адреса
+end
+I -> A : **GET /api/posts/{post_id}**\npost_id — целое число в пути\nX-Auth-Token в заголовке
+
+opt Заголовок X-Auth-Token передан
+  A -> D : Найти сеанс по хешу токена\nи проверить срок действия
+  D --> A : user_id или пустой результат
+end
+break Токен отсутствует, недействителен или просрочен
+  A --> I : **403** · Необходимо авторизоваться
+  I --> U : Предложить вход
+end
+
+A -> D : Найти пост по posts.id\nи присоединить фото через LEFT JOIN
+D --> A : Данные поста или пустой результат
+alt Пост не найден
+  A --> I : **404** · Такого поста не существует
+  I --> U : Такого поста не существует
 else Пост найден
-P2 --> P1 : 200 · объект публикации
-P1 -> P1 : Выбрать фото или заглушку
-P1 --> P0 : Дата, заголовок, фото и текст
+  A --> I : **200** · объект Post с полем mainImage
+  alt mainImage = null
+    I -> I : Подставить заглушку
+  else Есть фотография
+    I -> I : Загрузить фото по mainImage.cdnUrl
+  end
+  I --> U : Показать дату, заголовок,\nфото или заглушку и полный текст
 end
+opt Возврат к списку
+  U -> I : Нажать «К ленте»
+  I --> U : Открыть ленту
 end
-P0 -> P1 : Нажать «К ленте»
-P1 --> P0 : Открыть список публикаций
 @enduml

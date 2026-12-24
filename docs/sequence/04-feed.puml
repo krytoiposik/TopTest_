@@ -1,28 +1,73 @@
 @startuml
 hide footbox
+skinparam backgroundColor white
 skinparam shadowing false
-actor "Пользователь" as P0
-boundary "Интерфейс" as P1
-control "API" as P2
-database "PostgreSQL" as P3
-P0 -> P1 : Открыть ленту
-P1 -> P2 : GET /api/posts
-note over P1,P2 : Доступ гостей пока не согласован (TOP-29). Показан разрешённый запрос.
-P2 -> P3 : Получить посты и данные фото
-P3 --> P2 : По createdAt от новых к старым
-alt Записей нет
-P2 --> P1 : 200 · пустой массив
-P1 --> P0 : Показать пустую ленту
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontColor #182639
+skinparam defaultFontSize 14
+skinparam roundcorner 6
+skinparam padding 3
+skinparam dpi 180
+skinparam sequence {
+  MessageAlign center
+  ArrowColor #294968
+  ArrowFontColor #182639
+  ArrowFontSize 14
+  LifeLineBorderColor #758799
+  ParticipantBackgroundColor #EFF4F9
+  ParticipantBorderColor #294968
+  ParticipantFontStyle bold
+  ActorBorderColor #294968
+  ActorBackgroundColor white
+  GroupBorderColor #61788E
+  GroupHeaderFontColor #203C58
+  GroupFontColor #203C58
+  GroupBackgroundColor #E8F0F7
+  GroupBodyBackgroundColor white
+  GroupBorderThickness 1
+  GroupHeaderFontSize 13
+  GroupFontSize 13
+  DividerBackgroundColor white
+  DividerBorderColor #61788E
+  DividerFontColor #203C58
+}
+skinparam databaseBackgroundColor #EFF4F9
+skinparam databaseBorderColor #294968
+skinparam collectionsBorderColor #294968
+skinparam collectionsBackgroundColor #EFF4F9
+skinparam ParticipantPadding 24
+skinparam BoxPadding 10
+skinparam noteBackgroundColor #F6F8FB
+skinparam noteBorderColor #758799
+skinparam noteFontSize 13
+skinparam sequenceMessageSpan false
+actor "Пользователь" as U
+participant "Интерфейс" as I
+participant "API" as A
+database "PostgreSQL" as D
+' Показан сценарий после входа. Контракт не определяет доступ для гостей.
+U -> I : Перейти в блог после входа
+I -> A : **GET /api/posts**
+A -> D : Получить посты и сведения о фото\nиз posts LEFT JOIN images\nORDER BY created_at DESC
+D --> A : Строки от новых к старым
+A -> A : Подготовить массив публикаций,\nсохранив порядок записей
+alt Публикаций нет
+  A --> I : **200** · пустой массив []
+  I --> U : Показать пустую ленту
 else Есть публикации
-P2 --> P1 : 200 · массив постов
-loop Для каждой карточки
-P1 -> P1 : Собрать карточку с заголовком
-alt mainImage отсутствует
-P1 -> P1 : Подставить заглушку
-else Есть изображение
-P1 -> P1 : Использовать mainImage.cdnUrl
-end
-end
-P1 --> P0 : Показать карточки по порядку
+  A --> I : **200** · массив публикаций
+  loop Для каждого поста в порядке ответа
+    I -> I : Связать карточку с id, вывести title
+    alt mainImage = null
+      I -> I : Показать заглушку
+    else Есть фотография
+      I -> I : Загрузить фото по mainImage.cdnUrl
+    end
+  end
+  I --> U : Показать по две карточки в ряд\nс вертикальной прокруткой
+  opt Пользователь выбрал публикацию
+    U -> I : Нажать на карточку
+    I -> I : Открыть /posts/{number} по id карточки
+  end
 end
 @enduml

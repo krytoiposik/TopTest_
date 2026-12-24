@@ -1,32 +1,79 @@
 @startuml
 hide footbox
+skinparam backgroundColor white
 skinparam shadowing false
-actor "Пользователь" as P0
-boundary "Интерфейс" as P1
-control "API" as P2
-database "PostgreSQL" as P3
-collections "Файлы" as P4
-P0 -> P1 : Заполнить форму
-P1 -> P2 : POST /api/registration\nmultipart/form-data + аватар?
-P2 -> P2 : Проверить поля и возраст 18–100
-alt Ошибка формата или возраста
-P2 --> P1 : 400 · ошибки полей
-else Поля корректны
-P2 -> P3 : Проверить username и phone
-P3 --> P2 : Результат проверки
-alt Логин или телефон занят
-P2 --> P1 : 400 · указать поле
-P1 --> P0 : Показать ошибку под полем
-else Данные уникальны
-P2 -> P2 : Хешировать пароль
-opt Передан аватар
-P2 -> P4 : Сохранить аватар
-P4 --> P2 : Путь к файлу
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontColor #182639
+skinparam defaultFontSize 14
+skinparam roundcorner 6
+skinparam padding 3
+skinparam dpi 180
+skinparam sequence {
+  MessageAlign center
+  ArrowColor #294968
+  ArrowFontColor #182639
+  ArrowFontSize 14
+  LifeLineBorderColor #758799
+  ParticipantBackgroundColor #EFF4F9
+  ParticipantBorderColor #294968
+  ParticipantFontStyle bold
+  ActorBorderColor #294968
+  ActorBackgroundColor white
+  GroupBorderColor #61788E
+  GroupHeaderFontColor #203C58
+  GroupFontColor #203C58
+  GroupBackgroundColor #E8F0F7
+  GroupBodyBackgroundColor white
+  GroupBorderThickness 1
+  GroupHeaderFontSize 13
+  GroupFontSize 13
+  DividerBackgroundColor white
+  DividerBorderColor #61788E
+  DividerFontColor #203C58
+}
+skinparam databaseBackgroundColor #EFF4F9
+skinparam databaseBorderColor #294968
+skinparam collectionsBorderColor #294968
+skinparam collectionsBackgroundColor #EFF4F9
+skinparam ParticipantPadding 24
+skinparam BoxPadding 10
+skinparam noteBackgroundColor #F6F8FB
+skinparam noteBorderColor #758799
+skinparam noteFontSize 13
+skinparam sequenceMessageSpan false
+actor "Пользователь" as U
+participant "Интерфейс" as I
+participant "API" as A
+database "PostgreSQL" as D
+collections "Файлы" as F
+' OpenAPI 0.1.0: multipart/form-data. Если аватар не выбран, часть image отсутствует.
+U -> I : Открыть регистрацию
+I --> U : Показать форму
+U -> I : Заполнить поля
+opt Выбран аватар
+  U -> I : Прикрепить файл
+  I -> I : Добавить файл в поле image
 end
-P2 -> P3 : Записать аккаунт и данные фото
-P3 --> P2 : Аккаунт создан
-P2 --> P1 : 200 · регистрация успешна
-P1 --> P0 : Показать результат
+U -> I : Нажать «Создать аккаунт»
+I -> A : **POST /api/registration**\nfirstName, lastName, username,\nphone, birthDay, password\nimage — необязательный файл
+A -> A : Проверить 6 обязательных полей\nИмя, фамилия, логин: 3–20 символов\nЛогин: латинские буквы или цифры\nТелефон: + и 11 цифр. Возраст: 18–100 лет\nПароль: 8–12 символов, латиница обоих\nрегистров, цифра и спецсимвол
+break Ошибки заполнения
+  A --> I : **400** · message[]\nдля каждой ошибки: path, code, message
+  I --> U : Показать ошибки под полями,\nсохранить введённые данные
 end
+A -> D : Найти совпадения по username или phone
+D --> A : Какие значения уже заняты
+break Занят логин, телефон или оба значения
+  A --> I : **400** · message[]\npath = username и/или phone
+  I --> U : Отметить каждое занятое поле,\nсохранить остальные значения
 end
+A -> A : Хешировать пароль
+opt Получен файл image
+  A -> F : Сохранить аватар
+  F --> A : Путь к файлу
+end
+A -> D : Сохранить аккаунт с хешем пароля\nи данными аватара в одной транзакции\nБез аватара: avatar_id = NULL
+D --> A : id, username, status
+A --> I : **200** · item {id, username, status}
+I --> U : Подтвердить регистрацию\nи предложить вход
 @enduml

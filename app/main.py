@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 import yaml
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -72,6 +73,7 @@ def create_app(url, folder):
     app = FastAPI(title="TopTest API", docs_url=None, redoc_url=None,
                   openapi_url=None, lifespan=startup)
     app.state.url = url
+    app.mount("/ui", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")
     app.add_middleware(RequestLimit)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
     spec = yaml.safe_load(SPEC.read_text(encoding="utf-8"))
@@ -85,7 +87,7 @@ def create_app(url, folder):
 
     @app.get("/")
     def home():
-        return RedirectResponse("/docs")
+        return RedirectResponse("/ui/")
 
     @app.get("/docs")
     def docs():

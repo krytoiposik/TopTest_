@@ -4,7 +4,6 @@ from contextlib import nullcontext
 from pathlib import Path
 
 import uvicorn
-from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 
 from app.database import ROOT
@@ -31,7 +30,6 @@ def main():
             from app.demo import prepare_demo
             prepare_demo(dsn, folder / "uploads")
         app = create_app(dsn, folder / "uploads")
-        app.mount("/ui", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")
         print(f"TopTest: http://localhost:{port}/ui/", flush=True)
         print(f"Swagger UI: http://localhost:{port}/docs", flush=True)
         uvicorn.run(app, host="127.0.0.1", port=port, proxy_headers=False)

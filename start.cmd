@@ -18,7 +18,7 @@ if exist ".venv\installed.txt" (
 "%PYTHON%" -m pip install --disable-pip-version-check -r requirements.txt || goto fail
 copy /y requirements.txt .venv\installed.txt >nul
 :run
-"%PYTHON%" run.py
+"%PYTHON%" run.py %*
 if errorlevel 1 goto fail
 exit /b 0
 :fail

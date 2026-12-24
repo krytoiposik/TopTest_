@@ -3,6 +3,7 @@ Name                  Stmts   Miss Branch BrPart  Cover   Missing
 app\__init__.py           0      0      0      0   100%
 app\auth.py              38      1     10      1    96%   35
 app\database.py          14      0      4      0   100%
+app\demo.py              20      0      4      0   100%
 app\errors.py            13      0      0      0   100%
 app\feed.py              16      0      2      0   100%
 app\images.py            52      2     16      2    94%   23, 66
@@ -11,5 +12,6 @@ app\main.py             121      3     16      2    96%   39, 42, 83
 app\posts.py             53      2     14      0    97%   36-37
 app\registration.py      30      3      6      0    92%   37-39
 app\validation.py        57      0     30      0   100%
+app\viewer.py            25      0      4      0   100%
 -----------------------------------------------------------------
-TOTAL                   451     15    118     14    95%
+TOTAL                   496     15    126     14    95%

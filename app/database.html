@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ table }} · PostgreSQL · TopTest</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#171c36;background:#f4f6fb;font:15px/1.5 "Segoe UI",Arial,sans-serif}
+a{color:inherit;text-decoration:none}
+header{background:white;border-bottom:1px solid #e0e4ee}
+header div,main{width:min(1140px,94%);margin:auto}
+header div,.title,.tools,nav a,.meta,footer{display:flex;align-items:center;gap:14px}
+header div{padding:18px 0}
+.logo{font-size:23px;font-weight:750;letter-spacing:-1px;display:flex;align-items:center;gap:8px}
+.logo:before{content:"";width:11px;height:11px;border:7px solid #6950da;border-radius:50%}
+.swagger,.refresh{margin-left:auto;background:#171c36;color:white;padding:9px 16px;border-radius:9px;font-weight:600;font-size:14px}
+.swagger:hover,.refresh:hover{background:#5b45cb}
+.title{margin:36px 0 24px;flex-wrap:wrap}
+h1,h2,p{margin:0}
+h1{font-size:32px;letter-spacing:-1px}h2{font-size:23px}
+p,footer,.meta,small{color:#58627b}
+small{font-size:13px}
+.badge{border-radius:8px;font-size:13px;font-weight:600;padding:5px 10px;background:#eeeaff;color:#553fc0}
+.meta{margin-left:auto;flex-wrap:wrap;font-size:14px}
+.meta b{color:#117358;background:#def6eb;border-radius:30px;padding:4px 11px;font-weight:600}
+.layout{display:grid;grid-template-columns:246px minmax(0,1fr);align-items:start;gap:20px}
+nav,article{background:white;border:1px solid #dfe4ee;border-radius:16px;box-shadow:0 6px 16px #25244905;overflow:hidden}
+nav{padding:12px}
+nav a{justify-content:space-between;padding:12px;border-radius:10px;gap:4px}
+nav a:hover,.tools a:hover{background:#f4f5fb}
+nav a.active{background:#edeaff;color:#5436c5}
+nav b,code,th,td:first-child{font-family:Consolas,monospace}
+nav b{display:block;font-size:15px}
+nav span{background:#f2f4f8;border-radius:6px;padding:2px 8px;font-size:13px;font-weight:600}
+nav .active span{background:white}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:22px 24px 18px}
+.refresh{background:#f1f2fa;color:#313961}
+.refresh:hover{color:white}
+.tools{padding:0 24px;gap:18px}
+.tools a{padding:10px 0;border-bottom:3px solid transparent;color:#656e83;font-weight:600}
+.tools a.active{color:#5d41ce;border-color:#6750d8}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left;font-size:14px}
+th,td{padding:14px 18px;border-top:1px solid #e7eaf2}
+th{background:#f7f8fc;color:#495472;font-weight:600}
+td{font-variant-numeric:tabular-nums}
+td:first-child{color:#513ab3;font-weight:600}
+tr:hover td{background:#fafaff}
+.null{color:#737d92;font:13px Consolas,monospace}
+.empty{text-align:center;padding:40px 10px}
+footer{justify-content:space-between;flex-wrap:wrap;border-top:1px solid #e7eaf2;padding:16px 24px;font-size:13px}
+.note{font-size:13px;margin:18px 0 30px}
+@media(max-width:850px){.layout{grid-template-columns:minmax(0,1fr)}nav{display:flex;overflow:auto;gap:5px}nav a{gap:10px}nav small{display:none}.meta{margin:0}.title{margin:20px 0}h1{font-size:26px}header div{gap:8px}.badge{font-size:12px}.swagger{padding:8px}.top{padding:16px}.tools{padding:0 16px}th,td{padding:12px}}
+</style>
+</head>
+<body>
+<header><div><a class="logo" href="/database">toptest</a>
+<span class="badge">{{ "Учебная база" if demo else "Рабочая база" }}</span>
+<a class="swagger" href="/docs" target="_blank" rel="noopener">Swagger UI ↗</a></div></header>
+<main>
+<div class="title">
+<div><h1>База данных</h1><p>PostgreSQL {{ info.version }} · {{ info.name }} · public</p></div>
+<div class="meta"><b>● Подключено</b><code>127.0.0.1:{{ info.port }}</code></div>
+</div>
+<div class="layout">
+<nav aria-label="Таблицы">
+{% for key, label in tables.items() %}
+<a href="?table={{ key }}&amp;view={{ view }}" class="{{ 'active' if key==table else '' }}">
+<div><b>{{ key }}</b><small>{{ label[0] }}</small></div><span>{{ counts[key] }}</span></a>
+{% endfor %}
+</nav>
+<div>
+<article>
+<div class="top"><div><h2>{{ tables[table][0] }}</h2><small><code>public.{{ table }}</code></small></div>
+<a class="refresh" href="?table={{ table }}&amp;view={{ view }}">↻ Обновить</a></div>
+<div class="tools">
+<a href="?table={{ table }}&amp;view=rows" class="{{ 'active' if view=='rows' else '' }}">Данные</a>
+<a href="?table={{ table }}&amp;view=columns" class="{{ 'active' if view=='columns' else '' }}">Структура</a>
+</div>
+<div class="scroll">
+{% if view=='rows' %}
+<table><thead><tr>{% for field in fields %}<th>{{ field }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in rows %}<tr>{% for field in fields %}
+{% set v = row[field] %}
+<td>{% if v is none %}<span class="null">NULL</span>{% elif v.strftime is defined %}{{ v.strftime('%d.%m.%Y %H:%M') }}{% else %}{{ v }}{% endif %}</td>
+{% endfor %}</tr>{% endfor %}</tbody></table>
+{% if not rows %}<p class="empty">Таблица пока пуста. После запроса в Swagger UI нажмите «Обновить».</p>{% endif %}
+{% else %}
+<table><thead><tr><th>Поле</th><th>Тип</th><th>Обязательное</th><th>Ограничения</th></tr></thead>
+<tbody>{% for c in columns %}<tr><td>{{ c.name }}</td><td>{{ c.type }}</td><td>{{ "Да" if c.required else "Нет" }}</td><td>{{ c.rules or "—" }}</td></tr>{% endfor %}</tbody></table>
+{% endif %}
+</div>
+<footer><span>{{ "Показано строк" if view=='rows' else "Полей" }} · {{ rows|length if view=='rows' else columns|length }}{% if view=='rows' %} из {{ counts[table] }}{% endif %}</span><span>Только чтение · {{ info.time }} UTC</span></footer>
+</article>
+<p class="note">Значения телефонов, паролей, хешей и токенов скрыты. {% if demo %}Учебные записи хранятся отдельно от рабочей базы.{% endif %}</p>
+</div></div></main></body></html>

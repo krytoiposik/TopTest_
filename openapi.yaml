@@ -1,12 +1,12 @@
 openapi: 3.0.3
 info:
   title: TopTest API
-  version: 0.1.0
-  description: Контракт для TOP-29. Успешные ответы в примерах используют HTTP 200. Если фото нет, mainImage имеет значение null. Доступ к ленте, подкод дубля телефона, изменение и удаление
-    публикаций и действие иконки ключа требуют согласования. В примерах используются учебные данные.
+  version: 0.2.0
+  description: TopTest. Лента открыта для чтения. Для доступа к защищённым операциям получите token через /api/login и вставьте
+    в Authorize без Bearer.
 servers:
-- url: http://localhost:8000
-  description: Локальный сервер (порт можно заменить при интеграции)
+- url: /
+  description: Текущий сервер TopTest
 tags:
 - name: Аккаунт
 - name: Посты
@@ -37,8 +37,7 @@ paths:
                   username: demo123
                   status: active
         '400':
-          description: 'Ошибки полей в массиве message. Для username: предоставленное имя пользователя "goshgosh" не является уникальным. Для phone: предоставленный телефон "+89778019999"
-            не является уникальным. Числовой подкод дубля телефона требует согласования.'
+          description: Ошибки полей. Коды 1 и 3 — пропуски, 2 — занят логин, 4 — занят телефон.
           content:
             application/json:
               schema:
@@ -71,8 +70,17 @@ paths:
                     - path: firstName
                       message: Заполните обязательные поля
                       code: '3'
-      description: Проверить поля и уникальность username и phone до создания пользователя. При совпадении обоих значений показать обе ошибки под соответствующими полями. Пароль не возвращать,
-        хранить только хеш.
+                duplicatePhone:
+                  summary: Телефон уже занят
+                  value:
+                    error: validation unsuccessful
+                    code: 400
+                    message:
+                    - path: phone
+                      code: '4'
+                      message: предоставленный телефон "+79990000001" не является уникальным
+      description: Проверить поля и уникальность username и phone до создания пользователя. При совпадении обоих значений
+        показать обе ошибки под соответствующими полями. Пароль не возвращать, хранить только хеш.
   /api/login:
     post:
       tags:
@@ -122,8 +130,8 @@ paths:
                 error: Invalid credentials.
                 code: 401
                 message: ''
-      description: Проверить наличие полей, затем сверить пароль с хешем. При успехе выдать токен и открыть ленту. В защищённых запросах передавать токен в X-Auth-Token без префикса
-        Bearer.
+      description: Проверить наличие полей, затем сверить пароль с хешем. При успехе выдать токен и открыть ленту. В защищённых
+        запросах передавать токен в X-Auth-Token без префикса Bearer.
   /api/createPost:
     post:
       tags:
@@ -188,13 +196,14 @@ paths:
                 message: Невозможно создать пост, заполните поля
         '403':
           $ref: '#/components/responses/Forbidden'
-      description: Определить автора по X-Auth-Token. Проверить текст и необязательное фото до сохранения. После успеха обновить ленту.
+      description: Определить автора по X-Auth-Token. Проверить текст и необязательное фото до сохранения. После успеха обновить
+        ленту.
   /api/posts:
     get:
       tags:
       - Посты
       summary: Получить ленту
-      description: Новые посты идут первыми. Если постов нет, результатом будет пустой массив. Требование токена для этого метода ещё не согласовано.
+      description: Лента доступна без токена. Новые записи идут первыми. Пустая лента возвращает [].
       operationId: listPosts
       responses:
         '200':
@@ -273,7 +282,115 @@ paths:
                 error: critical
                 code: 404
                 message: Такого поста не существует
-      description: Передать целочисленный ID из карточки или адреса страницы и X-Auth-Token. При 404 показать сообщение и переход к ленте.
+        '400':
+          description: Некорректный ID или данные формы
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      description: Передать целочисленный ID из карточки или адреса страницы и X-Auth-Token. При 404 показать сообщение и
+        переход к ленте.
+    patch:
+      tags:
+      - Посты
+      summary: Изменить свой пост
+      operationId: updatePost
+      security:
+      - AuthToken: []
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        description: ID поста
+        schema:
+          type: integer
+        example: 12
+      responses:
+        '200':
+          description: Пост найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+              example:
+                id: 12
+                title: Первый пост
+                description: Короткое описание
+                content: Текст публикации
+                authorId: 1
+                mainImage:
+                  id: 7
+                  cdnUrl: http://localhost:8000/media/demo.png
+                createdAt: '2026-12-17T10:00:00Z'
+        '403':
+          description: Нет действующей сессии или пост принадлежит другому пользователю
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Пост не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error: critical
+                code: 404
+                message: Такого поста не существует
+        '400':
+          description: Некорректный ID или данные формы
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      description: Передайте только изменяемые поля или фото. Пустые поля отключите в Swagger UI.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UpdatePostRequest'
+    delete:
+      tags:
+      - Посты
+      summary: Удалить свой пост
+      operationId: deletePost
+      security:
+      - AuthToken: []
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        description: ID поста
+        schema:
+          type: integer
+        example: 12
+      responses:
+        '403':
+          description: Нет действующей сессии или пост принадлежит другому пользователю
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Пост не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error: critical
+                code: 404
+                message: Такого поста не существует
+        '400':
+          description: Некорректный ID или данные формы
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '204':
+          description: Пост удалён
 components:
   securitySchemes:
     AuthToken:
@@ -306,7 +423,7 @@ components:
         image:
           type: string
           format: binary
-          description: Необязательная аватарка
+          description: Необязательный аватар JPG, JPEG или PNG до 2 МБ
         firstName:
           type: string
           minLength: 3
@@ -329,7 +446,7 @@ components:
           maxLength: 12
           pattern: ^\+[0-9]{11}$
           example: '+79990000001'
-          description: 'Уникальный номер. Пример сообщения при совпадении: предоставленный телефон "+89778019999" не является уникальным. Подкод пока не согласован.'
+          description: Уникальный номер с + и 11 цифрами
         birthDay:
           type: string
           format: date
@@ -392,7 +509,7 @@ components:
                 type: string
               code:
                 type: string
-                description: 'Подкоды ТЗ: 1 — не заполнено одно обязательное поле; 2 — неуникальный логин; 3 — не заполнено ни одно поле. Подкод дубля телефона не определён.'
+                description: 1 — пропуск, 2 — занят логин, 3 — пустая форма, 4 — занят телефон, invalid — неверный формат
     LoginRequest:
       type: object
       required:
@@ -519,3 +636,26 @@ components:
           type: integer
         message:
           type: string
+    UpdatePostRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 40
+        description:
+          type: string
+          minLength: 1
+          maxLength: 100
+        content:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        image:
+          type: string
+          format: binary
+          description: 'Необязательное фото: JPG, JPEG или PNG, максимум 2 МБ.'
+        removeImage:
+          type: boolean
+          default: false
+          description: Удалить фото. Не передавайте вместе с image.

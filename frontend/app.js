@@ -5,11 +5,53 @@ let registeredName = ''
 let nextPage = 'blog'
 let version = 0
 const esc = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const back = '<a class="back" href="#blog">← К блогу</a>'
-function go(page) {
-  if (location.hash === '#'+page) render()
-  else location.hash = page
+const back = '<a class="back" href="/blog">← К блогу</a>'
+let pendingKey=null
+let forgetKey=()=>{}
+function go(page){
+  const paths={login:'/login',blog:'/blog',register:'/registration'}
+  const path=page.startsWith('post/')?'/posts/'+page.slice(5):paths[page]||'/ui/#'+page
+  history.pushState(null,'',path)
+  render()
 }
+function showKey(container){
+  if(!pendingKey)return
+  let credentials=pendingKey
+  pendingKey=null
+  const key=document.createElement('button')
+  key.className='key'
+  key.type='button'
+  key.setAttribute('aria-expanded','false')
+  key.textContent='🔑 Показать данные для входа'
+  const details=document.createElement('div')
+  details.className='credentials'
+  details.hidden=true
+  let timer
+  function hide(){
+    clearTimeout(timer)
+    details.textContent=''
+    details.hidden=true
+    key.setAttribute('aria-expanded','false')
+    key.textContent='🔑 Показать данные для входа'
+  }
+  key.onclick=()=>{
+    if(!details.hidden)return hide()
+    details.textContent='Логин: '+credentials.name+'\nПароль: '+credentials.password
+    details.hidden=false
+    key.setAttribute('aria-expanded','true')
+    key.textContent='🔑 Скрыть данные'
+    timer=setTimeout(hide,15000)
+  }
+  container.append(key,details)
+  forgetKey=()=>{
+    hide()
+    credentials=null
+    key.remove()
+    details.remove()
+    forgetKey=()=>{}
+  }
+}
+window.addEventListener('pagehide',()=>{forgetKey();pendingKey=null})
 function session(data) {
   user = data
   if (data) sessionStorage.setItem('user',JSON.stringify(data))
@@ -25,10 +67,10 @@ async function api(path,method='GET',body) {
   return data
 }
 function problem(e) {
-  return ({401:'Войдите снова, чтобы продолжить.',403:'Только автор может изменить публикацию.',404:'Публикация не найдена.'})[e.status] ||
+  return ({401:'Войдите снова, чтобы продолжить.',403:'Только автор может изменить публикацию.',404:'Такого поста не существует'})[e.status] ||
     (typeof e.data?.message==='string' && e.data.message) || 'Не удалось выполнить запрос. Проверьте соединение и повторите попытку.'
 }
-const brand='<a class="brand" href="#register"><i></i>toptest</a>'
+const brand='<a class="brand" href="/registration"><i></i>toptest</a>'
 function field(name,title,type,placeholder,attrs='',value='',max=0){
   const options=' required name="'+name+'" placeholder="'+placeholder+'" '+attrs+(max?' maxlength="'+max+'"':'')
   const control=type==='textarea'?'<textarea '+options+'>'+esc(value)+'</textarea>':
@@ -37,32 +79,23 @@ function field(name,title,type,placeholder,attrs='',value='',max=0){
 }
 function photo(avatar){
   return '<label class="upload '+(avatar?'avatar':'')+'"><span>'+(avatar?'Добавить аватар':'Фотография')+'<em>Необязательно</em></span>'+
-    '<input name="image" type="file" accept="image/*"><strong>Выбрать фото или скриншот<small>Можно вставить через Ctrl+V. Большие файлы сожмём до 2 МБ.</small></strong><b role="alert"></b></label><button type="button" class="resetPhoto" hidden>Убрать выбранный файл</button>'
+    '<input name="image" type="file" accept="image/*"><strong>Выбрать фото или скриншот<small>Можно вставить через Ctrl+V. JPG, JPEG, PNG до 2 МБ.</small></strong><b role="alert"></b></label><button type="button" class="resetPhoto" hidden>Убрать выбранный файл</button>'
 }
 async function preparePicture(file){
   if(!file?.size)throw Error('Файл пуст. Выберите другой снимок.')
+  if(file.size>2097152)throw Error('Максимальный размер 2 МБ')
+  const png=/[.]png$/i.test(file.name)
+  const jpeg=/[.]jpe?g$/i.test(file.name)
+  if(!(png && file.type==='image/png'||jpeg && file.type==='image/jpeg'))throw Error('Только jpg, jpeg, png')
+  const bytes=new Uint8Array(await file.slice(0,8).arrayBuffer())
+  if(png?bytes.join()!=='137,80,78,71,13,10,26,10':bytes[0]!==255||bytes[1]!==216)throw Error('Только jpg, jpeg, png')
   const img=new Image()
   const src=URL.createObjectURL(file)
   try{
-    await new Promise((ok,fail)=>{
-      img.onload=ok
-      img.onerror=()=>fail(Error('Браузер не открыл этот файл. Попробуйте PNG, JPG или WebP.'))
-      img.src=src
-    })
-    if(file.size<=2097152 && /^(image\/png|image\/jpeg)$/.test(file.type) && /\.(png|jpe?g)$/i.test(file.name))return file
-    const canvas=document.createElement('canvas')
-    const scale=Math.min(1,3200/Math.max(img.naturalWidth,img.naturalHeight))
-    for(let i=0;i<7;i++){
-      canvas.width=Math.max(1,Math.round(img.naturalWidth*scale*0.8**i))
-      canvas.height=Math.max(1,Math.round(img.naturalHeight*scale*0.8**i))
-      const ctx=canvas.getContext('2d')
-      ctx.fillStyle='#fff'
-      ctx.fillRect(0,0,canvas.width,canvas.height)
-      ctx.drawImage(img,0,0,canvas.width,canvas.height)
-      const blob=await new Promise(ok=>canvas.toBlob(ok,'image/jpeg',i?0.83:0.92))
-      if(blob?.size && blob.size<=2097152)return new File([blob],'screenshot.jpg',{type:'image/jpeg'})
-    }
-    throw Error('Не удалось сжать снимок до 2 МБ. Выберите другой файл.')
+    img.src=src
+    await img.decode()
+    if(img.naturalWidth*img.naturalHeight>24000000)throw Error('Изображение больше 24 мегапикселей')
+    return file
   }finally{URL.revokeObjectURL(src)}
 }
 function attachPicture(f){
@@ -123,11 +156,30 @@ document.addEventListener('paste',event=>{
   if(files?.length && f?.choosePicture){event.preventDefault();f.choosePicture(files)}
 })
 function form(title,body,submit,footer='',intro=''){
-  main.innerHTML=intro+'<form novalidate><h1>'+title+'</h1>'+body+'<b role="alert"></b><button aria-live="polite">'+submit+'</button>'+footer+'</form>'
+  main.innerHTML=intro+'<form novalidate><h1>'+title+'</h1>'+body+'<button aria-live="polite">'+submit+'</button><b role="alert"></b>'+footer+'</form>'
   const f=main.querySelector('form')
   for(const out of f.querySelectorAll('output')){
     const input=out.parentElement.nextElementSibling
-    input.oninput=()=>out.textContent=input.value.length+' / '+input.maxLength
+    const warning=input.parentElement.querySelector('b')
+    input.onpaste=e=>{
+      const text=e.clipboardData?.getData('text/plain')
+      if(!text)return
+      const available=input.maxLength-input.value.length+input.selectionEnd-input.selectionStart
+      if(text.length<=available)return
+      e.preventDefault()
+      input.setRangeText(text.slice(0,available),input.selectionStart,input.selectionEnd,'end')
+      input.oninput()
+      warning.textContent=input.maxLength+' символов максимум'
+    }
+    input.onbeforeinput=e=>{
+      if(!e.inputType.startsWith('insert'))return
+      const length=input.value.length-(input.selectionEnd-input.selectionStart)+(e.data?.length||1)
+      if(length>input.maxLength)warning.textContent=input.maxLength+' символов максимум'
+    }
+    input.oninput=()=>{
+      out.textContent=input.value.length+' / '+input.maxLength
+      if(input.value.length<input.maxLength)warning.textContent=''
+    }
     input.oninput()
   }
   if(f.elements.image)attachPicture(f)
@@ -149,12 +201,20 @@ function bind(f,send,login=false) {
       if(!first)first=input
     }
     const data=new FormData(f)
-    const messages={firstName:'Введите от 3 до 20 букв',lastName:'Введите от 3 до 20 букв',username:'От 3 до 20 латинских букв или цифр',phone:'Введите + и 11 цифр',birthDay:'Возраст от 18 до 100 лет',password:'Нужно 8–12 символов, оба регистра, цифра и спецсимвол'}
+    const lengthError='Значение не должно быть менее 3 и более 20 символов'
+    const loginError='Неправильный логин. Может состоять только из латинских букв и цифр, без спецсимволов'
     for(const input of f.querySelectorAll('[required]')){
-      if(!input.value.trim())error(input.name,'Заполните поле')
-      else if(!input.validity.valid)error(input.name,messages[input.name]||'Проверьте значение')
+      const {name,value}=input
+      if(!value.trim())error(name,login?'Поле не может быть пустым':'Это значение не должно быть пустым')
+      else if(name==='username'&&!/^[a-zA-Z0-9]+$/.test(value))error(name,loginError)
+      else if(['firstName','lastName','username'].includes(name)&&(value.trim().length<3||value.trim().length>20))
+        error(name,login?'Неправильный логин. Может быть не менее 3 и не более 20 символов':lengthError)
+      else if(name==='phone'&&!/^[+][0-9]{11}$/.test(value))error(name,'Укажите верный номер телефона')
+      else if(name==='birthDay'&&!input.validity.valid)error(name,'Укажите верную дату рождения')
+      else if(!login&&name==='password'&&!/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^a-zA-Z0-9])[!-~]{8,12}$/.test(value))
+        error(name,'Пароль от 8 до 12 символов, обязательно буква латиницы, цифра, спецсимвол, буквы в разном регистре')
     }
-
+    if(f.elements.namedItem('title')&&first)error('general','Невозможно создать пустой пост')
     if(f.pictureError)error('image',f.pictureError)
     if(first){
       first.focus({preventScroll:true})
@@ -169,10 +229,11 @@ function bind(f,send,login=false) {
     progress(f.elements.firstName?'Создаём аккаунт…':login?'Входим в аккаунт…':'Сохраняем публикацию…')
     try {await send(data,progress)}
     catch(e){
-      if(login && e.status===401) error('password','Неверный логин или пароль')
+      if(login && e.status===401) error('password','Проверьте логин и пароль')
+      else if(login)error('general','Ошибка. Попробуйте еще раз позже')
       else if(Array.isArray(e.data?.message)){
-        for(const item of e.data.message)error(item.path,({2:'Логин уже занят',4:'Телефон уже зарегистрирован'})[item.code]||item.message)
-      } else if(e.status===401) {
+        for(const item of e.data.message)error(item.path,item.code==='2'?item.message.replace(/^п/,'П'):item.message)
+      } else if(e.status===401||e.status===403&&e.data?.error==='Необходимо авторизоваться') {
         session(null)
         nextPage=location.hash.slice(1)||'blog'
         go('login')
@@ -188,7 +249,7 @@ function bind(f,send,login=false) {
   }
 }
 function auth(register,username='',notice='') {
-  const names='minlength="3" maxlength="20" pattern="[А-Яа-яЁёA-Za-z]{3,20}"'
+  const names='minlength="3"'
   const date = years=>{
     const d=new Date()
     d.setFullYear(d.getFullYear()-years)
@@ -198,23 +259,24 @@ function auth(register,username='',notice='') {
   document.body.className=register?'access register':'access'
   const intro='<aside>'+brand+'<h2>Создавайте публикации, находите интересное и общайтесь.</h2><div class="by"><i>М</i><div>Мария Иванова<small>Уже делится моментами</small></div></div></aside>'
   if(location.hash==='#created' && registeredName){
-    main.innerHTML=intro+'<section><h1>Аккаунт создан</h1><p>Автоматический вход не удался. Войдите с логином <strong>'+esc(registeredName)+'</strong> и паролем, который вы указали при регистрации.</p><a class="btn" href="#login">Войти</a></section>'
+    main.innerHTML=intro+'<section><h1>Аккаунт создан</h1><p>Автоматический вход не удался. Войдите с логином <strong>'+esc(registeredName)+'</strong> и паролем, который вы указали при регистрации.</p><a class="btn" href="/login">Войти</a></section>'
     return
   }
   let body='<p>'+(register?'Присоединяйтесь к сообществу TopTest':notice||'Войдите, чтобы продолжить')+'</p>'
   if(register)body+='<div class="pair">'+field('firstName','Имя','text','Ваше имя',names)+field('lastName','Фамилия','text','Фамилия',names)+'</div>'
-  body+=field('username','Логин','text',register?'От 3 до 20 символов':'Введите логин','autocomplete="username" pattern="[a-zA-Z0-9]{3,20}" maxlength="20"',username)
+  body+=field('username','Логин','text',register?'От 3 до 20 символов':'Введите логин','autocomplete="username" pattern="[a-zA-Z0-9]{3,20}"',username)
   if(register)body+='<div class="pair contact">'+field('phone','Номер телефона','tel','+7 (012) 345-67-89','pattern="[+][0-9]{11}"')+field('birthDay','Дата рождения','date','','min="'+date(101)+'" max="'+date(18)+'"')+'</div>'
   body+=field('password','Пароль','password',register?'От 8 до 12 символов':'Введите пароль',register?'autocomplete="new-password" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^a-zA-Z0-9]).{8,12}"':'autocomplete="current-password"')
   if(register)body+='<small>Латиница, оба регистра, цифра и спецсимвол</small>'+photo(true)
   const f=form(register?'Создать аккаунт':'С возвращением!',body,register?'Создать аккаунт':'Войти',
-    '<footer>'+(register?'Уже есть аккаунт? <a href="#login">Войти</a>':'Нет аккаунта? <a href="#register">Зарегистрироваться</a>')+'</footer>',intro)
+    '<footer>'+(register?'Уже есть аккаунт? <a href="/login">Войти</a>':'Нет аккаунта? <a href="/registration">Зарегистрироваться</a>')+'</footer>',intro)
   if(register)f.elements.phone.oninput=e=>{e.target.value=e.target.value.replace(/[ ()-]/g,'')}
   bind(f,async (data,progress)=>{
     if(register){
       await api('registration','POST',data)
       progress('Аккаунт создан. Входим…')
       registeredName=data.get('username')
+      pendingKey={name:registeredName,password:data.get('password')}
       nextPage='welcome'
       try{
         session(await api('login','POST',JSON.stringify({username:registeredName,password:data.get('password')})))
@@ -254,11 +316,11 @@ function card(p,full=false){
   const src=p.mainImage?.cdnUrl
   const picture=src?'<img class="cover" alt="Фото публикации" src="'+esc(new URL(src,location.href).pathname)+'">':empty
   const title='<h2>'+esc(p.title)+'</h2>'
-  if(!full)return '<a class="post" href="#post/'+Number(p.id)+'">'+by+picture+title+'<p>'+esc(p.description)+'</p></a>'
-  return '<h1 class="desktop">Публикация</h1><a class="mobile" href="#blog">← Назад</a><article>'+by+picture+
+  if(!full)return '<a class="post" href="/posts/'+Number(p.id)+'">'+by+picture+title+'<p>'+esc(p.description)+'</p></a>'
+  return '<h1 class="desktop">Публикация</h1><a class="mobile" href="/blog">← Назад</a><article>'+by+picture+
     '<div class="story">'+title+'<p>'+esc(p.content)+'</p></div><div class="actions">'+
     (own?'<div class="row"><a href="#edit/'+Number(p.id)+'">Изменить</a><button class="danger">Удалить</button></div>':'')+
-    '<a class="btn" href="#blog">Смотреть другие публикации</a></div></article>'
+    '<a class="btn" href="/blog">Смотреть другие публикации</a></div></article>'
 }
 function viewImage(source){
   const dialog=document.createElement('dialog')
@@ -311,10 +373,13 @@ function enableViewer(img){
 
 async function render(){
   const current=++version
-  const route=location.hash.slice(1)||'register'
+  forgetKey()
+  const path=location.pathname
+  const route=location.hash.slice(1)||(path.startsWith('/posts/')?'post/'+path.slice(7):path==='/login'?'login':path==='/blog'?'blog':'register')
+  if(!['welcome','created'].includes(route))pendingKey=null
   window.scrollTo(0,0)
   document.body.className=''
-  nav.innerHTML=user?'<a href="#blog">Блог</a><span class="signedIn">@'+esc(user.username)+'</span><button aria-label="Выйти" title="Выйти">'+esc(user.username[0].toUpperCase())+'</button>':'<a href="#login">Войти</a><a href="#register">Регистрация</a>'
+  nav.innerHTML=user?'<a href="/blog">Блог</a><span class="signedIn">@'+esc(user.username)+'</span><button aria-label="Выйти" title="Выйти">'+esc(user.username[0].toUpperCase())+'</button>':'<a href="/login">Войти</a><a href="/registration">Регистрация</a>'
   if(user)nav.querySelector('button').onclick=()=>{session(null);registeredName='';nextPage='blog';go('login')}
   main.innerHTML='<section>Загрузка…</section>'
   try{
@@ -326,11 +391,12 @@ async function render(){
         '<div class="successNotice" role="status" tabindex="-1">'+
         '<span aria-hidden="true">✓</span><div><h2>Аккаунт успешно создан!</h2>'+
         '<p>Вы вошли как <strong>@'+esc(user.username)+'</strong>.</p>'+
-        '<p>Напишите первую публикацию ниже или <a href="#blog">посмотрите другие записи</a>.</p></div></div></div>')
+        '<p>Напишите первую публикацию ниже или <a href="/blog">посмотрите другие записи</a>.</p></div></div></div>')
+      showKey(main.querySelector('.successNotice div'))
       main.querySelector('.successNotice').focus({preventScroll:true})
       return
     }
-    if(route==='created')return auth(true)
+    if(route==='created'){auth(true);showKey(main.querySelector('section'));return}
     if(route==='login'||route==='register')return auth(route==='register',route==='login'?registeredName:'')
     if(route==='new'||/^(post|edit)\/[0-9]+$/.test(route)){
       if(!user){nextPage=route;return auth(false,'','Войдите, чтобы продолжить.')}
@@ -354,6 +420,21 @@ async function render(){
       main.innerHTML='<div class="row"><h1>Блог</h1><a class="btn write" href="#new"><span>+</span>Создать публикацию</a></div>'+
         (posts.length?'<div class="grid">'+posts.map(p=>card(p)).join('')+'</div>':'<section>Публикаций пока нет. Создайте первую запись.</section>')
     }
+    const grid=main.querySelector('.grid')
+    if(grid){
+      const toggle=document.createElement('button')
+      toggle.className='columns'
+      function layout(two){
+        grid.classList.toggle('two',two)
+        toggle.textContent=two?'В одну колонку':'В две колонки'
+      }
+      layout(sessionStorage.getItem('columns')==='2')
+      toggle.onclick=()=>{
+        layout(!grid.classList.contains('two'))
+        sessionStorage.setItem('columns',grid.classList.contains('two')?'2':'1')
+      }
+      grid.before(toggle)
+    }
     main.querySelectorAll('img').forEach(img=>{
       img.onerror=()=>{img.outerHTML='<div class="cover">Без фотографии</div>'}
       if(img.complete&&!img.naturalWidth)img.onerror()
@@ -361,10 +442,14 @@ async function render(){
     })
   }catch(e){
     if(current!==version)return
-    if(e.status===401){session(null);nextPage=route;return go('login')}
+    if(e.status===401||e.status===403&&e.data?.error==='Необходимо авторизоваться'){
+      session(null)
+      nextPage=route
+      return auth(false,'','Сеанс завершён. Войдите снова.')
+    }
     main.innerHTML=back+'<section>'+esc(problem(e))+' <button>Повторить</button></section>'
     main.querySelector('button').onclick=render
   }
 }
-window.onhashchange=render
+window.onpopstate=render
 render()

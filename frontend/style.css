@@ -193,3 +193,17 @@ form button:disabled{opacity:1;background:#46378d;cursor:progress}
  .successNotice p{font-size:14px}
  .successNotice>span{width:28px;height:28px;font-size:18px}
 }
+.key,.columns{margin-top:12px;width:auto;height:auto;padding:10px 14px;font-size:14px}
+.key{color:white;background:#155942}
+.credentials{margin-top:10px;padding:12px;background:white;color:#182739;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.columns{display:none}
+@media(max-width:700px){
+ .columns{display:block;color:#412d80;background:#ffffffc9}
+ .grid.two{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .two .post{padding:10px}
+ .two .by{font-size:12px;gap:6px}
+ .two .by i{width:26px;height:26px}
+ .two .by small{font-size:10px}
+ .two .post h2{font-size:16px}
+ .two .post p{font-size:13px}
+}

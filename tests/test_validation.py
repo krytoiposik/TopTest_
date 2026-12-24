@@ -33,6 +33,18 @@ class ValidationTests(unittest.TestCase):
                 with self.subTest(field=key, length=length), self.assertRaises(ApiError):
                     registration_fields(USER | {key: "x" * length})
 
+    def test_cyrillic_names(self):
+        for first, last in (("Алёна", "Ёлкина"), ("Alyona", "Yolkina"), ("  Алёна  ", "Ёлкина")):
+            with self.subTest(first=first, last=last):
+                form = USER | {"firstName": first, "lastName": last}
+                result = registration_fields(form)
+                self.assertEqual(result["firstName"], first.strip())
+                self.assertEqual(result["lastName"], last.strip())
+        for field in ("firstName", "lastName"):
+            for name in ("Ёл", "ё" * 21):
+                with self.subTest(field=field, name=name), self.assertRaises(ApiError):
+                    registration_fields(USER | {field: name})
+
     def test_invalid_registration(self):
         for key, value in [("username", "Тест"), ("username", "user-123"),
                            ("phone", "79990000001"), ("phone", "+1234567890"),

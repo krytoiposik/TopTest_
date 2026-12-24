@@ -228,3 +228,17 @@ nav button span{display:grid;place-items:center;width:34px;height:34px;border-ra
  .register form>small{margin-bottom:12px}
  .access footer{margin-top:14px}
 }
+
+.passwordField{position:relative;display:flow-root;font-size:14px}
+.passwordField>label{font-size:inherit}
+.passwordField input{padding-right:52px}
+.passwordToggle{position:absolute;top:calc(1.45em + 6px);right:0;width:48px;height:48px;background:transparent;color:#4b5270;font-size:inherit}
+.passwordToggle:hover{background:#e2dafe;color:#392e75}
+.passwordToggle:focus-visible{outline:2px solid #7359df;outline-offset:-3px}
+.passwordToggle svg{width:23px;height:23px}
+.passwordToggle .eyeSlash{display:none}
+.passwordToggle.revealed .eyeSlash{display:inline}
+@media(max-width:850px){
+ .passwordField{font-size:12px}
+ .passwordToggle{width:44px;height:44px}
+}

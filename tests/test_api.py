@@ -113,6 +113,12 @@ class ApiTests(unittest.TestCase):
                             if int(status) >= 400:
                                 self.assertEqual(example["code"], int(status))
 
+    def test_registration_cyrillic_names(self):
+        self.account(USER | {"firstName": "Алёна", "lastName": "Ёлкина"})
+        with connect(self.url) as db:
+            row = db.execute("SELECT first_name, last_name FROM users").fetchone()
+        self.assertEqual(row, {"first_name": "Алёна", "last_name": "Ёлкина"})
+
     def test_registration_errors(self):
         self.account()
         for data, expected in [

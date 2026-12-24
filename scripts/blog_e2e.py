@@ -40,6 +40,28 @@ def test_site():
                 thread.join(timeout=10)
 
 
+def check_password_toggle(page, requests):
+    field = page.locator('input[name="password"]')
+    show = page.get_by_role("button", name="Показать пароль")
+    original = field.input_value()
+    count = len(requests)
+    expect(field).to_have_attribute("type", "password")
+    expect(show).to_have_attribute("type", "button")
+    expect(show).to_have_attribute("aria-controls", "password")
+    field.focus()
+    page.keyboard.press("Tab")
+    expect(show).to_be_focused()
+    page.keyboard.press("Space")
+    expect(field).to_have_attribute("type", "text")
+    expect(field).to_have_value(original)
+    hide = page.get_by_role("button", name="Скрыть пароль")
+    expect(hide).to_be_focused()
+    hide.click()
+    expect(field).to_have_attribute("type", "password")
+    expect(field).to_have_value(original)
+    assert len(requests) == count
+
+
 def scenario(page, url, width):
     name = f"author{width}"
     title = f"Первый пост {width}"
@@ -57,12 +79,25 @@ def scenario(page, url, width):
 
     def fill_account(username, number):
         for field, value in {
-            "firstName": "Анна", "lastName": "Иванова", "username": username,
+            "firstName": "Алёна", "lastName": "Ёлкина", "username": username,
             "phone": f"+7{number:010d}", "birthDay": "2000-05-15", "password": "Demo123!"
         }.items():
             page.locator(f'input[name="{field}"]').fill(value)
 
     fill_account(name, width)
+    first_name = page.locator('[name="firstName"]')
+    surname = page.locator('[name="lastName"]')
+    password = page.locator('[name="password"]')
+    first_name.fill("Ёл")
+    surname.fill("ё" * 21)
+    password.fill("Abcdefghi123!")
+    check_password_toggle(page, requests)
+    register.click()
+    expect(page.get_by_text("Значение не должно быть менее 3 и более 20 символов")).to_have_count(2)
+    expect(page.get_by_text("Пароль от 8 до 12 символов", exact=False)).to_be_visible()
+    assert not requests
+    fill_account(name, width)
+    check_password_toggle(page, requests)
     with page.expect_response("**/api/registration") as response:
         register.click()
     assert response.value.json()["item"]["id"] > 0
@@ -110,6 +145,7 @@ def scenario(page, url, width):
     login.click()
     expect(page.get_by_text("Проверьте логин и пароль")).to_be_visible()
     password.fill("Demo123!")
+    check_password_toggle(page, requests)
     login.click()
     page.get_by_role("link", name="Создать публикацию").click()
     publish = page.get_by_role("button", name="Опубликовать")

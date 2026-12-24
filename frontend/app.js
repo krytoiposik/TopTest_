@@ -75,8 +75,12 @@ const brand='<a class="brand" href="/registration"><i></i>toptest</a>'
 function field(name,title,type,placeholder,attrs='',value='',max=0){
   const options=' required name="'+name+'" placeholder="'+placeholder+'" '+attrs+(max?' maxlength="'+max+'"':'')
   const control=type==='textarea'?'<textarea '+options+'>'+esc(value)+'</textarea>':
-    '<input type="'+type+'" '+options+' value="'+esc(value)+'">'
-  return '<label><span>'+title+(max?'<output></output>':'')+'</span>'+control+'<b role="alert"></b></label>'
+    '<input type="'+type+'" '+options+(type==='password'?' id="password"':'')+' value="'+esc(value)+'">'
+  const label='<label><span>'+title+(max?'<output></output>':'')+'</span>'+control+'<b role="alert"></b></label>'
+  if(type!=='password')return label
+  return '<div class="passwordField">'+label+
+    '<button type="button" class="passwordToggle" aria-controls="password" aria-label="Показать пароль" title="Показать пароль">'+
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eyeSlash" d="M3 3l18 18"/></svg></button></div>'
 }
 function photo(avatar){
   return '<label class="upload '+(avatar?'avatar':'')+'"><span>'+(avatar?'Добавить аватар':'Фотография')+'<em>Необязательно</em></span>'+
@@ -272,6 +276,16 @@ function auth(register,username='',notice='') {
   const f=form(register?'Создать аккаунт':'С возвращением!',body,register?'Создать аккаунт':'Войти',
     '<footer>'+(register?'Уже есть аккаунт? <a href="/login">Войти</a>':'Нет аккаунта? <a href="/registration">Зарегистрироваться</a>')+'</footer>',intro)
   if(register)f.elements.phone.oninput=e=>{e.target.value=e.target.value.replace(/[ ()-]/g,'')}
+  const password=f.elements.password
+  const toggle=f.querySelector('.passwordToggle')
+  toggle.onclick=()=>{
+    const show=password.type==='password'
+    password.type=show?'text':'password'
+    const action=show?'Скрыть пароль':'Показать пароль'
+    toggle.setAttribute('aria-label',action)
+    toggle.title=action
+    toggle.classList.toggle('revealed',show)
+  }
   bind(f,async (data,progress)=>{
     if(register){
       await api('registration','POST',data)
